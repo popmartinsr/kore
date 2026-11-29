@@ -1,0 +1,141 @@
+const key = 'delivery-check-commitments-v1';
+const summary = document.querySelector('#summary');
+let records = [];
+let storageAvailable = true;
+try {
+  records = JSON.parse(localStorage.getItem(key) || '[]');
+  if (!Array.isArray(records)) throw new Error('Invalid records');
+  localStorage.setItem(key, JSON.stringify(records));
+} catch {
+  records = [];
+  storageAvailable = false;
+}
+const examples = {
+  Entrepreneur: 'Deliver a client milestone',
+  'Business leader': 'Complete the weekly operations review',
+  Contractor: 'Document the HVAC service visit',
+  'Property manager': 'Confirm the monthly vendor inspection'
+};
+function element(tag, value) {
+  const node = document.createElement(tag);
+  node.textContent = value;
+  return node;
+}
+function save(next) {
+  if (storageAvailable) {
+    try {
+      localStorage.setItem(key, JSON.stringify(next));
+    } catch {
+      storageAvailable = false;
+    }
+  }
+  records = next;
+  render();
+}
+function download(filename, content) {
+  const url = URL.createObjectURL(new Blob([content], {type:'text/plain;charset=utf-8'}));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function render() {
+  const list = document.querySelector('#records');
+  list.replaceChildren();
+  summary.textContent = records.length
+    ? records.filter(record => record.status === 'Completed').length + ' completed of ' + records.length
+    : 'Add your first commitment above.';
+  if (!storageAvailable) summary.textContent += ' Browser storage is unavailable. Export records before closing.';
+  const today = new Date();
+  const dateKey = [today.getFullYear(), today.getMonth()+1, today.getDate()]
+    .map(value => String(value).padStart(2,'0')).join('-');
+  for (const record of [...records].sort((a,b) => a.due.localeCompare(b.due))) {
+    const card = element('article','');
+    const overdue = record.due < dateKey && record.status !== 'Completed';
+    const meta = element('p', [record.role, record.owner, record.due,
+      overdue ? record.status + ' · Past due' : record.status].join(' · '));
+    if (overdue) meta.className = 'flag';
+    const evidence = element('textarea', '');
+    evidence.value = record.evidence;
+    evidence.maxLength = 2400;
+    const label = element('label', 'Evidence note or link');
+    label.append(evidence);
+    const status = document.createElement('select');
+    for (const state of ['Open','Awaiting acknowledgment','Completed']) status.add(new Option(state,state));
+    status.value = record.status;
+    const statusLabel = element('label','Status');
+    statusLabel.append(status);
+    const controls = element('div','');
+    controls.className = 'grid';
+    controls.append(label,statusLabel);
+    const actions = element('div','');
+    actions.className = 'actions';
+    const update = element('button','Save update');
+    update.onclick = () => save(records.map(item => item.id === record.id
+      ? {...item,evidence:evidence.value.trim(),status:status.value} : item));
+    const exportButton = element('button','Export saved record');
+    exportButton.className = 'secondary';
+    exportButton.onclick = () => download('delivery-record.txt',
+      [record.title, 'Responsible: '+record.owner, 'Due: '+record.due, 'Status: '+record.status,
+      'Definition of done: '+record.criteria, 'Evidence: '+record.evidence].join('\n'));
+    actions.append(update,exportButton);
+    card.append(element('h3',record.title),meta,element('p',record.criteria),controls,actions);
+    list.append(card);
+  }
+}
+document.querySelector('#role').addEventListener('change', event => {
+  document.querySelector('[name=title]').placeholder = examples[event.target.value];
+});
+document.querySelector('#commit').addEventListener('submit', event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const fields = Object.fromEntries(new FormData(form));
+  if (['title','owner','criteria'].some(key => !fields[key].trim())) {
+    summary.textContent = 'Enter a commitment, responsible person, and definition of done.';
+    return;
+  }
+  save([...records, {...fields,id:crypto.randomUUID(),status:'Open'}]);
+  const role = fields.role;
+  form.reset();
+  form.elements.role.value = role;
+});
+const invoiceForm = document.querySelector('#invoice');
+document.querySelector('#invoice-example').addEventListener('click', () => {
+  const example = {
+    basis: 'visit', agreed: '125', billed: '500', planned: '4',
+    documented: '3', count: '4', extras: '75', approved: '25'
+  };
+  for (const [field, value] of Object.entries(example)) {
+    invoiceForm.elements.namedItem(field).value = value;
+  }
+  invoiceForm.requestSubmit();
+});
+invoiceForm.addEventListener('submit', event => {
+  event.preventDefault();
+  const result = document.querySelector('#result');
+  const details = Object.fromEntries(new FormData(event.currentTarget));
+  const flags = checkInvoice(details);
+  result.replaceChildren(element('strong',flags.length ? 'Review these items' : 'No discrepancies in the entries provided'));
+  if (flags.length) {
+    const items = element('ul','');
+    items.append(...flags.map(flag => element('li',flag)));
+    result.append(items);
+  }
+  if (details.basis === 'flat' || details.count !== '') {
+    const exportButton = element('button', 'Export invoice check');
+    exportButton.className = 'secondary';
+    exportButton.type = 'button';
+    exportButton.onclick = () => download('kore-invoice-check.txt', [
+      'KORe invoice check', 'Billing basis: ' + (details.basis === 'flat' ? 'Flat monthly' : 'Per visit'),
+      'Agreed rate ($): ' + details.agreed, 'Billed base ($): ' + details.billed,
+      'Scheduled visits: ' + details.planned, 'Documented visits: ' + details.documented,
+      ...(details.basis === 'visit' ? ['Billed visits: ' + details.count] : []),
+      'Billed extras ($): ' + details.extras, 'Approved extras ($): ' + details.approved,
+      '', ...(flags.length ? flags : ['No discrepancies in the entries provided.'])
+    ].join('\n'));
+    result.append(exportButton);
+  }
+  result.hidden = false;
+});
+render();

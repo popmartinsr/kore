@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
+<defs>
+  <radialGradient id="halo">
+    <stop stop-color="#fff1b3" stop-opacity=".36"/>
+    <stop offset=".65" stop-color="#ffac36" stop-opacity=".18"/>
+    <stop offset="1" stop-color="#ff921a" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="core" cx=".42" cy=".38" r=".62">
+    <stop stop-color="#fffbe3"/>
+    <stop offset=".26" stop-color="#ffe393"/>
+    <stop offset=".63" stop-color="#ef9f38"/>
+    <stop offset="1" stop-color="#48290f"/>
+  </radialGradient>
+  <linearGradient id="ring" x2="100%" y2="100%" gradientUnits="objectBoundingBox">
+    <stop stop-color="#fff5c4"/>
+    <stop offset=".5" stop-color="#e6ae53"/>
+    <stop offset="1" stop-color="#96612a"/>
+  </linearGradient>
+</defs>
+<rect width="192" height="192" rx="34" fill="#171815"/>
+<circle cx="96" cy="96" r="83" fill="url(#halo)"/>
+<circle cx="96" cy="96" r="56" fill="none" stroke="url(#ring)" stroke-width="11"/>
+<circle cx="96" cy="96" r="34" fill="url(#core)"/>
+<path d="M65 100c22 10 46 6 64-10" fill="none" stroke="#fff1b3" stroke-width="2" stroke-linecap="round" opacity=".7"/>
+</svg>
