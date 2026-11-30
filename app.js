@@ -101,6 +101,16 @@ document.querySelector('#commit').addEventListener('submit', event => {
   form.elements.role.value = role;
 });
 const invoiceForm = document.querySelector('#invoice');
+const billingBasis = invoiceForm.elements.namedItem('basis');
+const billedVisits = invoiceForm.elements.namedItem('count');
+
+function syncBilledVisits() {
+  const perVisit = billingBasis.value === 'visit';
+  billedVisits.required = perVisit;
+  billedVisits.disabled = !perVisit;
+}
+billingBasis.addEventListener('change', syncBilledVisits);
+syncBilledVisits();
 document.querySelector('#invoice-example').addEventListener('click', () => {
   const example = {
     basis: 'visit', agreed: '125', billed: '500', planned: '4',
@@ -109,6 +119,7 @@ document.querySelector('#invoice-example').addEventListener('click', () => {
   for (const [field, value] of Object.entries(example)) {
     invoiceForm.elements.namedItem(field).value = value;
   }
+  syncBilledVisits();
   invoiceForm.requestSubmit();
 });
 invoiceForm.addEventListener('submit', event => {
