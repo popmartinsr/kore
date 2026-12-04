@@ -7,16 +7,22 @@
 <meta name="description" content="Try KORe with no sign-in. Compare service invoices against documented visits, agreed rates, and approved extras.">
 <link rel="canonical" href="https://yourkore.app/">
 <meta property="og:type" content="website">
+<meta property="og:image" content="https://yourkore.app/KORe_HVAC_Ad.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1080">
+<meta property="og:image:height" content="1350">
+<meta property="og:image:alt" content="KORe service invoice check">
 <meta property="og:url" content="https://yourkore.app/">
 <meta property="og:title" content="KORe | Check service invoices before they go out">
 <meta property="og:description" content="Try a free sample invoice check. See missing visit records, rate differences, and unapproved extras in seconds.">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
-<link rel="stylesheet" href="style.css">
-<script src="logic.js" defer></script><script src="app.js" defer></script>
+<link rel="stylesheet" href="style.css?v=44be876d81c7">
+<script src="logic.js?v=2a1df44fc32d" defer></script><script src="campaign.js?v=6d98304888e0" defer></script><script src="app.js?v=8b0350c91dc7" defer></script>
 </head>
 <body>
-<header><div class="hero"><img class="wordmark" src="wordmark.svg" alt="KORe" width="440" height="130"><div class="eyebrow">Free browser pilot</div><h1>Track the promise.<br>Show the work.</h1><p>Record what’s due, attach the evidence, and check recurring service invoices before they go out or get paid.</p><nav aria-label="Quick actions"><a href="#invoice-check">Try an invoice check</a><a href="https://service-invoice-check-e672297e.base44.app/register">Join the free beta</a><a href="#commit">Add a commitment</a><a href="help.html">Help &amp; FAQ</a></nav></div></header>
-<main>
+<a class="skip-link" href="#main-content">Skip to main content</a>
+<header><div class="hero"><img class="wordmark" src="wordmark.svg" alt="KORe" width="440" height="130"><div class="eyebrow">Free browser pilot</div><h1>Track the promise.<br>Show the work.</h1><p>Record what’s due, attach the evidence, and check recurring service invoices before they go out or get paid.</p><nav aria-label="Quick actions"><a href="#invoice-check">Try an invoice check</a><a id="beta-signup" data-kore-campaign href="https://service-invoice-check-e672297e.base44.app/register">Join the free beta</a><a href="#commit">Add a commitment</a><a data-kore-campaign href="help.html">Help &amp; FAQ</a></nav></div></header>
+<main id="main-content" tabindex="-1">
 <p><strong>Trying KORe?</strong> Run the sample below with no sign-in. Create a free beta account for the separate workspace.</p>
 <p class="muted">Pilot records stay in this browser. Export important records before clearing browser data. This pilot has no accounts, cloud sync, email reminders, or paid checkout.</p>
 <section><h2>Add a commitment</h2>
@@ -31,17 +37,18 @@
 </div><button>Add commitment</button></form></section>
 <section><h2>Commitments</h2><p id="summary" aria-live="polite"></p><div id="records"></div></section>
 <section id="invoice-check"><h2>Check a service invoice</h2>
-<button class="secondary" type="button" id="invoice-example">Try a sample invoice</button>
+<button class="secondary" type="button" id="invoice-example">Try a per-visit sample</button>
 <p>Check one service line at a time. Enter distinct documented visits for the billing period. Missing records flag a documentation gap.</p>
+<p id="invoice-amount-format" class="muted">Enter USD amounts such as $1,250.50, with up to two decimal places.</p>
 <form id="invoice">
 <div class="grid">
 <label>Billing basis<select name="basis"><option value="visit">Per visit</option><option value="flat">Flat monthly</option></select></label>
-<label>Agreed price per visit or month ($)<input name="agreed" inputmode="decimal" pattern="[0-9]{1,8}([.][0-9]{1,2})?" required></label>
-<label>Billed base amount ($)<input name="billed" inputmode="decimal" pattern="[0-9]{1,8}([.][0-9]{1,2})?" required></label>
+<label>Agreed price per visit or month ($)<input name="agreed" inputmode="decimal" aria-describedby="invoice-amount-format" pattern="[$]?(?:[0-9]{1,8}|[0-9]{1,3},[0-9]{3}|[0-9]{1,2}(?:,[0-9]{3}){2})(?:[.][0-9]{1,2})?" required></label>
+<label>Billed base amount ($)<input name="billed" inputmode="decimal" aria-describedby="invoice-amount-format" pattern="[$]?(?:[0-9]{1,8}|[0-9]{1,3},[0-9]{3}|[0-9]{1,2}(?:,[0-9]{3}){2})(?:[.][0-9]{1,2})?" required></label>
 <label>Scheduled visits<input name="planned" type="number" min="0" max="10000" required></label>
 <label>Documented visits<input name="documented" type="number" min="0" max="10000" required></label>
 <label>Billed visits (per-visit only)<input name="count" type="number" min="0" max="10000"></label>
-<label>Extras billed ($)<input name="extras" inputmode="decimal" pattern="[0-9]{1,8}([.][0-9]{1,2})?" value="0" required></label>
-<label>Extras approved ($)<input name="approved" inputmode="decimal" pattern="[0-9]{1,8}([.][0-9]{1,2})?" value="0" required></label>
-</div><button>Check invoice</button></form><div id="result" class="out" aria-live="polite" hidden></div></section>
+<label>Extras billed ($)<input name="extras" inputmode="decimal" aria-describedby="invoice-amount-format" pattern="[$]?(?:[0-9]{1,8}|[0-9]{1,3},[0-9]{3}|[0-9]{1,2}(?:,[0-9]{3}){2})(?:[.][0-9]{1,2})?" value="0" required></label>
+<label>Extras approved ($)<input name="approved" inputmode="decimal" aria-describedby="invoice-amount-format" pattern="[$]?(?:[0-9]{1,8}|[0-9]{1,3},[0-9]{3}|[0-9]{1,2}(?:,[0-9]{3}){2})(?:[.][0-9]{1,2})?" value="0" required></label>
+</div><button>Check invoice</button></form><div id="result" class="out" hidden></div></section>
 </main></body></html>
