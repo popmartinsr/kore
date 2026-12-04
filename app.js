@@ -100,34 +100,55 @@ document.querySelector('#commit').addEventListener('submit', event => {
   form.reset();
   form.elements.role.value = role;
 });
+const betaSignupLink = document.querySelector('#beta-signup');
 const invoiceForm = document.querySelector('#invoice');
+const result = document.querySelector('#result');
 const billingBasis = invoiceForm.elements.namedItem('basis');
 const billedVisits = invoiceForm.elements.namedItem('count');
+const invoiceExample = document.querySelector('#invoice-example');
 
 function syncBilledVisits() {
   const perVisit = billingBasis.value === 'visit';
   billedVisits.required = perVisit;
   billedVisits.disabled = !perVisit;
+  invoiceExample.textContent = perVisit ? 'Try a per-visit sample' : 'Try a flat monthly sample';
 }
 billingBasis.addEventListener('change', syncBilledVisits);
 syncBilledVisits();
-document.querySelector('#invoice-example').addEventListener('click', () => {
-  const example = {
-    basis: 'visit', agreed: '125', billed: '500', planned: '4',
-    documented: '3', count: '4', extras: '75', approved: '25'
-  };
-  for (const [field, value] of Object.entries(example)) {
-    invoiceForm.elements.namedItem(field).value = value;
+invoiceForm.addEventListener('input', () => {
+  result.hidden = true;
+  result.replaceChildren();
+});
+let lastSample = null;
+invoiceExample.addEventListener('click', () => {
+  const example = { planned: '4', documented: '3', extras: '75', approved: '25' };
+  const amounts = billingBasis.value === 'flat'
+    ? { agreed: '500', billed: '550', count: '' }
+    : { agreed: '125', billed: '500', count: '4' };
+  const sample = { ...example, ...amounts };
+  const hasEdits = Object.keys(sample).some(name => {
+    const field = invoiceForm.elements.namedItem(name);
+    return field.value !== (lastSample?.fields[name] ?? field.defaultValue);
+  });
+  if (hasEdits && !window.confirm('Replace your current invoice entries with the sample?')) return;
+
+  for (const [name, value] of Object.entries(sample)) {
+    invoiceForm.elements.namedItem(name).value = value;
   }
+  lastSample = { basis: billingBasis.value, fields: sample };
   syncBilledVisits();
   invoiceForm.requestSubmit();
 });
 invoiceForm.addEventListener('submit', event => {
   event.preventDefault();
-  const result = document.querySelector('#result');
   const details = Object.fromEntries(new FormData(event.currentTarget));
   const flags = checkInvoice(details);
-  result.replaceChildren(element('strong',flags.length ? 'Review these items' : 'No discrepancies in the entries provided'));
+  const isSample = lastSample?.basis === details.basis &&
+    Object.entries(lastSample.fields).every(([name, value]) => (details[name] ?? '') === value);
+  const summaryText = flags.length ? 'Review these items' : 'No discrepancies in the entries provided';
+  const heading = element('h3', isSample ? 'Sample invoice: ' + summaryText : summaryText);
+  heading.tabIndex = -1;
+  result.replaceChildren(heading);
   if (flags.length) {
     const items = element('ul','');
     items.append(...flags.map(flag => element('li',flag)));
@@ -137,8 +158,10 @@ invoiceForm.addEventListener('submit', event => {
     const exportButton = element('button', 'Export invoice check');
     exportButton.className = 'secondary';
     exportButton.type = 'button';
-    exportButton.onclick = () => download('kore-invoice-check.txt', [
-      'KORe invoice check', 'Billing basis: ' + (details.basis === 'flat' ? 'Flat monthly' : 'Per visit'),
+    const exportName = isSample ? 'kore-sample-invoice-check.txt' : 'kore-invoice-check.txt';
+    exportButton.onclick = () => download(exportName, [
+      isSample ? 'KORe sample invoice check (example data)' : 'KORe invoice check',
+      'Billing basis: ' + (details.basis === 'flat' ? 'Flat monthly' : 'Per visit'),
       'Agreed rate ($): ' + details.agreed, 'Billed base ($): ' + details.billed,
       'Scheduled visits: ' + details.planned, 'Documented visits: ' + details.documented,
       ...(details.basis === 'visit' ? ['Billed visits: ' + details.count] : []),
@@ -146,7 +169,14 @@ invoiceForm.addEventListener('submit', event => {
       '', ...(flags.length ? flags : ['No discrepancies in the entries provided.'])
     ].join('\n'));
     result.append(exportButton);
+
+    const accountLink = element('a', 'Join the free beta');
+    accountLink.href = betaSignupLink.href;
+    const nextStep = element('p', 'Want a workspace for saved checks and property records? ');
+    nextStep.append(accountLink);
+    result.append(nextStep);
   }
   result.hidden = false;
+  heading.focus();
 });
 render();
