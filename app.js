@@ -30,7 +30,6 @@ function save(next) {
     }
   }
   records = next;
-  render();
 }
 function download(filename, content) {
   const url = URL.createObjectURL(new Blob([content], {type:'text/plain;charset=utf-8'}));
@@ -40,22 +39,30 @@ function download(filename, content) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+function renderSummary(message = '') {
+  const count = records.length
+    ? records.filter(record => record.status === 'Completed').length + ' completed of ' + records.length
+    : 'Add your first commitment above.';
+  const storageNote = storageAvailable ? '' : ' Browser storage is unavailable. Export records before closing.';
+  summary.textContent = message + count + storageNote;
+}
 function render() {
   const list = document.querySelector('#records');
   list.replaceChildren();
-  summary.textContent = records.length
-    ? records.filter(record => record.status === 'Completed').length + ' completed of ' + records.length
-    : 'Add your first commitment above.';
-  if (!storageAvailable) summary.textContent += ' Browser storage is unavailable. Export records before closing.';
+  renderSummary();
   const today = new Date();
   const dateKey = [today.getFullYear(), today.getMonth()+1, today.getDate()]
     .map(value => String(value).padStart(2,'0')).join('-');
-  for (const record of [...records].sort((a,b) => a.due.localeCompare(b.due))) {
+  for (let record of [...records].sort((a,b) => a.due.localeCompare(b.due))) {
     const card = element('article','');
-    const overdue = record.due < dateKey && record.status !== 'Completed';
-    const meta = element('p', [record.role, record.owner, record.due,
-      overdue ? record.status + ' · Past due' : record.status].join(' · '));
-    if (overdue) meta.className = 'flag';
+    const meta = element('p','');
+    function renderMetadata() {
+      const overdue = record.due < dateKey && record.status !== 'Completed';
+      meta.textContent = [record.role, record.owner, record.due,
+        overdue ? record.status + ' · Past due' : record.status].join(' · ');
+      meta.className = overdue ? 'flag' : '';
+    }
+    renderMetadata();
     const evidence = element('textarea', '');
     evidence.value = record.evidence;
     evidence.maxLength = 2400;
@@ -72,8 +79,14 @@ function render() {
     const actions = element('div','');
     actions.className = 'actions';
     const update = element('button','Save update');
-    update.onclick = () => save(records.map(item => item.id === record.id
-      ? {...item,evidence:evidence.value.trim(),status:status.value} : item));
+    update.onclick = () => {
+      const updated = { ...record, evidence: evidence.value.trim(), status: status.value };
+      save(records.map(item => item.id === updated.id ? updated : item));
+      record = updated;
+      evidence.value = updated.evidence;
+      renderMetadata();
+      renderSummary(storageAvailable ? 'Commitment updated. ' : 'Commitment updated for this session. ');
+    };
     const exportButton = element('button','Export saved record');
     exportButton.className = 'secondary';
     exportButton.onclick = () => download('delivery-record.txt',
@@ -96,6 +109,7 @@ document.querySelector('#commit').addEventListener('submit', event => {
     return;
   }
   save([...records, {...fields,id:crypto.randomUUID(),status:'Open'}]);
+  render();
   const role = fields.role;
   form.reset();
   form.elements.role.value = role;
