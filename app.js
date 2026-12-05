@@ -118,11 +118,13 @@ const betaSignupLink = document.querySelector('#beta-signup');
 const invoiceForm = document.querySelector('#invoice');
 const result = document.querySelector('#result');
 const billingBasis = invoiceForm.elements.namedItem('basis');
+const agreedPriceLabel = document.querySelector('#agreed-price-label');
 const billedVisits = invoiceForm.elements.namedItem('count');
 const invoiceExample = document.querySelector('#invoice-example');
 
 function syncBilledVisits() {
   const perVisit = billingBasis.value === 'visit';
+  agreedPriceLabel.textContent = perVisit ? 'Agreed price per visit ($)' : 'Agreed monthly price ($)';
   billedVisits.required = perVisit;
   billedVisits.disabled = !perVisit;
   invoiceExample.textContent = perVisit ? 'Try a per-visit sample' : 'Try a flat monthly sample';
