@@ -170,6 +170,13 @@ invoiceForm.addEventListener('submit', event => {
     items.append(...flags.map(flag => element('li',flag)));
     result.append(items);
   }
+  const editButton = element('button', 'Edit invoice entries');
+  editButton.type = 'button';
+  editButton.className = 'secondary';
+  editButton.onclick = () => billingBasis.focus();
+  const editAction = element('p', '');
+  editAction.append(editButton);
+  result.append(editAction);
   if (details.basis === 'flat' || details.count !== '') {
     const exportButton = element('button', 'Export invoice check');
     exportButton.className = 'secondary';
