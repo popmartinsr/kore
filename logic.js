@@ -8,7 +8,10 @@ function checkInvoice(data) {
   }).format(value / 100);
   const visitBased = data.basis === 'visit';
   if (visitBased && data.count === '') return ['Enter the number of billed visits.'];
-  const expected = cents(data.agreed) * (visitBased ? Number(data.count) : 1);
+  const scheduledVisits = Number(data.planned);
+  const documentedVisits = Number(data.documented);
+  const billedVisits = visitBased ? Number(data.count) : 0;
+  const expected = cents(data.agreed) * (visitBased ? billedVisits : 1);
   const flags = [];
   const billed = cents(data.billed);
   if (billed !== expected) {
@@ -17,11 +20,11 @@ function checkInvoice(data) {
     flags.push('Billed base is ' + dollars(Math.abs(difference)) + comparison +
       'the agreed amount of ' + dollars(expected) + '.');
   }
-  if (Number(data.documented) < Number(data.planned)) {
-    flags.push('Some scheduled visits are missing documentation. Confirm the visit history.');
+  if (documentedVisits < scheduledVisits) {
+    flags.push(`Scheduled visits missing documentation: ${scheduledVisits - documentedVisits} (${scheduledVisits} scheduled, ${documentedVisits} documented). Confirm the visit history.`);
   }
-  if (visitBased && Number(data.count) > Number(data.documented)) {
-    flags.push('More visits were billed than documented.');
+  if (visitBased && billedVisits > documentedVisits) {
+    flags.push(`More visits were billed than documented. Difference: ${billedVisits - documentedVisits} (${billedVisits} billed, ${documentedVisits} documented).`);
   }
   if (cents(data.extras) > cents(data.approved)) {
     flags.push(dollars(cents(data.extras) - cents(data.approved)) +
