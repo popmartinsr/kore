@@ -40,6 +40,15 @@
 <button class="secondary" type="button" id="invoice-example">Try a per-visit sample</button>
 <p>Check one service line at a time. Enter distinct documented visits for the billing period. Missing records flag a documentation gap.</p>
 <p id="invoice-amount-format" class="muted">Enter USD amounts such as $1,250.50, with up to two decimal places.</p>
+<details id="visit-count-help">
+<summary>Which visit counts should I enter?</summary>
+<ul>
+<li><strong>Scheduled:</strong> Visits the agreement or service schedule calls for in this billing period.</li>
+<li><strong>Documented:</strong> Visits with a work order, service ticket, or other record. Count each visit once.</li>
+<li><strong>Billed:</strong> Visits charged on the invoice. Enter this count for per-visit billing.</li>
+</ul>
+<p>A missing record is a reason to check the visit history. The count alone can’t establish whether the visit happened.</p>
+</details>
 <form id="invoice">
 <div class="grid">
 <label>Billing basis<select name="basis"><option value="visit">Per visit</option><option value="flat">Flat monthly</option></select></label>
