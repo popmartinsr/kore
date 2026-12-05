@@ -1,5 +1,6 @@
 const key = 'delivery-check-commitments-v1';
 const summary = document.querySelector('#summary');
+const commitmentList = document.querySelector('#records');
 let records = [];
 let storageAvailable = true;
 try {
@@ -46,56 +47,52 @@ function renderSummary(message = '') {
   const storageNote = storageAvailable ? '' : ' Browser storage is unavailable. Export records before closing.';
   summary.textContent = message + count + storageNote;
 }
-function render() {
-  const list = document.querySelector('#records');
-  list.replaceChildren();
-  renderSummary();
+function createCommitmentCard(initialRecord) {
+  let record = initialRecord;
   const today = new Date();
   const dateKey = [today.getFullYear(), today.getMonth()+1, today.getDate()]
     .map(value => String(value).padStart(2,'0')).join('-');
-  for (let record of [...records].sort((a,b) => a.due.localeCompare(b.due))) {
-    const card = element('article','');
-    const meta = element('p','');
-    function renderMetadata() {
-      const overdue = record.due < dateKey && record.status !== 'Completed';
-      meta.textContent = [record.role, record.owner, record.due,
-        overdue ? record.status + ' · Past due' : record.status].join(' · ');
-      meta.className = overdue ? 'flag' : '';
-    }
-    renderMetadata();
-    const evidence = element('textarea', '');
-    evidence.value = record.evidence;
-    evidence.maxLength = 2400;
-    const label = element('label', 'Evidence note or link');
-    label.append(evidence);
-    const status = document.createElement('select');
-    for (const state of ['Open','Awaiting acknowledgment','Completed']) status.add(new Option(state,state));
-    status.value = record.status;
-    const statusLabel = element('label','Status');
-    statusLabel.append(status);
-    const controls = element('div','');
-    controls.className = 'grid';
-    controls.append(label,statusLabel);
-    const actions = element('div','');
-    actions.className = 'actions';
-    const update = element('button','Save update');
-    update.onclick = () => {
-      const updated = { ...record, evidence: evidence.value.trim(), status: status.value };
-      save(records.map(item => item.id === updated.id ? updated : item));
-      record = updated;
-      evidence.value = updated.evidence;
-      renderMetadata();
-      renderSummary(storageAvailable ? 'Commitment updated. ' : 'Commitment updated for this session. ');
-    };
-    const exportButton = element('button','Export saved record');
-    exportButton.className = 'secondary';
-    exportButton.onclick = () => download('delivery-record.txt',
-      [record.title, 'Responsible: '+record.owner, 'Due: '+record.due, 'Status: '+record.status,
-      'Definition of done: '+record.criteria, 'Evidence: '+record.evidence].join('\n'));
-    actions.append(update,exportButton);
-    card.append(element('h3',record.title),meta,element('p',record.criteria),controls,actions);
-    list.append(card);
+  const card = element('article','');
+  const meta = element('p','');
+  function renderMetadata() {
+    const overdue = record.due < dateKey && record.status !== 'Completed';
+    meta.textContent = [record.role, record.owner, record.due,
+      overdue ? record.status + ' · Past due' : record.status].join(' · ');
+    meta.className = overdue ? 'flag' : '';
   }
+  renderMetadata();
+  const evidence = element('textarea', '');
+  evidence.value = record.evidence;
+  evidence.maxLength = 2400;
+  const label = element('label', 'Evidence note or link');
+  label.append(evidence);
+  const status = document.createElement('select');
+  for (const state of ['Open','Awaiting acknowledgment','Completed']) status.add(new Option(state,state));
+  status.value = record.status;
+  const statusLabel = element('label','Status');
+  statusLabel.append(status);
+  const controls = element('div','');
+  controls.className = 'grid';
+  controls.append(label,statusLabel);
+  const actions = element('div','');
+  actions.className = 'actions';
+  const update = element('button','Save update');
+  update.onclick = () => {
+    const updated = { ...record, evidence: evidence.value.trim(), status: status.value };
+    save(records.map(item => item.id === updated.id ? updated : item));
+    record = updated;
+    evidence.value = updated.evidence;
+    renderMetadata();
+    renderSummary(storageAvailable ? 'Commitment updated. ' : 'Commitment updated for this session. ');
+  };
+  const exportButton = element('button','Export saved record');
+  exportButton.className = 'secondary';
+  exportButton.onclick = () => download('delivery-record.txt',
+    [record.title, 'Responsible: '+record.owner, 'Due: '+record.due, 'Status: '+record.status,
+    'Definition of done: '+record.criteria, 'Evidence: '+record.evidence].join('\n'));
+  actions.append(update,exportButton);
+  card.append(element('h3',record.title),meta,element('p',record.criteria),controls,actions);
+  return card;
 }
 document.querySelector('#role').addEventListener('change', event => {
   document.querySelector('[name=title]').placeholder = examples[event.target.value];
@@ -108,8 +105,11 @@ document.querySelector('#commit').addEventListener('submit', event => {
     summary.textContent = 'Enter a commitment, responsible person, and definition of done.';
     return;
   }
-  save([...records, {...fields,id:crypto.randomUUID(),status:'Open'}]);
-  render();
+  const record = { ...fields, id: crypto.randomUUID(), status: 'Open' };
+  const index = records.filter(item => item.due.localeCompare(record.due) <= 0).length;
+  save([...records, record]);
+  commitmentList.insertBefore(createCommitmentCard(record), commitmentList.children[index] ?? null);
+  renderSummary(storageAvailable ? 'Commitment added. ' : 'Commitment added for this session. ');
   const role = fields.role;
   form.reset();
   form.elements.role.value = role;
@@ -193,4 +193,6 @@ invoiceForm.addEventListener('submit', event => {
   result.hidden = false;
   heading.focus();
 });
-render();
+const sortedCommitments = [...records].sort((a,b) => a.due.localeCompare(b.due));
+commitmentList.replaceChildren(...sortedCommitments.map(createCommitmentCard));
+renderSummary();
