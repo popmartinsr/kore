@@ -182,7 +182,7 @@ invoiceForm.addEventListener('submit', event => {
     exportButton.className = 'secondary';
     exportButton.type = 'button';
     const exportName = isSample ? 'kore-sample-invoice-check.txt' : 'kore-invoice-check.txt';
-    exportButton.onclick = () => download(exportName, [
+    const report = [
       isSample ? 'KORe sample invoice check (example data)' : 'KORe invoice check',
       'Billing basis: ' + (details.basis === 'flat' ? 'Flat monthly' : 'Per visit'),
       'Agreed rate ($): ' + details.agreed, 'Billed base ($): ' + details.billed,
@@ -190,8 +190,29 @@ invoiceForm.addEventListener('submit', event => {
       ...(details.basis === 'visit' ? ['Billed visits: ' + details.count] : []),
       'Billed extras ($): ' + details.extras, 'Approved extras ($): ' + details.approved,
       '', ...(flags.length ? flags : ['No discrepancies in the entries provided.'])
-    ].join('\n'));
+    ].join('\n');
+    exportButton.onclick = () => download(exportName, report);
     result.append(exportButton);
+
+    if (navigator.clipboard?.writeText) {
+      const copyButton = element('button', 'Copy invoice check');
+      copyButton.type = 'button';
+      copyButton.className = 'secondary';
+      const copyStatus = element('span', '');
+      copyStatus.setAttribute('role', 'status');
+      copyButton.onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(report);
+          copyStatus.textContent = 'Invoice check copied.';
+        } catch {
+          copyStatus.textContent = 'Could not copy. Use Export invoice check to download a copy.';
+        }
+      };
+      const copyAction = element('p', '');
+      copyAction.className = 'actions';
+      copyAction.append(copyButton, copyStatus);
+      result.append(copyAction);
+    }
 
     const accountLink = element('a', 'Join the free beta');
     accountLink.href = betaSignupLink.href;
