@@ -137,7 +137,7 @@ invoiceForm.addEventListener('input', () => {
 });
 let lastSample = null;
 invoiceExample.addEventListener('click', () => {
-  const example = { planned: '4', documented: '3', extras: '75', approved: '25' };
+  const example = { reference: '', planned: '4', documented: '3', extras: '75', approved: '25' };
   const amounts = billingBasis.value === 'flat'
     ? { agreed: '500', billed: '550', count: '' }
     : { agreed: '125', billed: '500', count: '4' };
@@ -159,6 +159,7 @@ invoiceForm.addEventListener('submit', event => {
   event.preventDefault();
   const details = Object.fromEntries(new FormData(event.currentTarget));
   const flags = checkInvoice(details);
+  const reference = (details.reference ?? '').trim();
   const isSample = lastSample?.basis === details.basis &&
     Object.entries(lastSample.fields).every(([name, value]) => (details[name] ?? '') === value);
   const summaryText = flags.length ? 'Review these items' : 'No discrepancies in the entries provided';
@@ -170,6 +171,7 @@ invoiceForm.addEventListener('submit', event => {
     items.append(...flags.map(flag => element('li',flag)));
     result.append(items);
   }
+  if (reference) result.append(element('p', 'Invoice reference: ' + reference));
   const editButton = element('button', 'Edit invoice entries');
   editButton.type = 'button';
   editButton.className = 'secondary';
@@ -184,6 +186,7 @@ invoiceForm.addEventListener('submit', event => {
     const exportName = isSample ? 'kore-sample-invoice-check.txt' : 'kore-invoice-check.txt';
     const report = [
       isSample ? 'KORe sample invoice check (example data)' : 'KORe invoice check',
+      ...(reference ? ['Invoice reference: ' + reference] : []),
       'Billing basis: ' + (details.basis === 'flat' ? 'Flat monthly' : 'Per visit'),
       'Agreed rate ($): ' + details.agreed, 'Billed base ($): ' + details.billed,
       'Scheduled visits: ' + details.planned, 'Documented visits: ' + details.documented,
