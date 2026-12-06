@@ -183,7 +183,9 @@ invoiceForm.addEventListener('submit', event => {
     const exportButton = element('button', 'Export invoice check');
     exportButton.className = 'secondary';
     exportButton.type = 'button';
-    const exportName = isSample ? 'kore-sample-invoice-check.txt' : 'kore-invoice-check.txt';
+    const filenameReference = reference.replace(/[^a-z0-9_-]+/gi, '-').slice(0, 60).replace(/^[-_]+|[-_]+$/g, '');
+    const filenameBase = isSample ? 'kore-sample-invoice-check' : 'kore-invoice-check';
+    const exportName = filenameBase + (filenameReference ? '-' + filenameReference : '') + '.txt';
     const report = [
       isSample ? 'KORe sample invoice check (example data)' : 'KORe invoice check',
       ...(reference ? ['Invoice reference: ' + reference] : []),
