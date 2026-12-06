@@ -214,10 +214,12 @@ invoiceForm.addEventListener('submit', event => {
       result.append(copyAction);
     }
 
-    const accountLink = element('a', 'Join the free beta');
+    const accountLink = element('a', 'Join the free beta (opens in a new tab)');
     accountLink.href = betaSignupLink.href;
+    accountLink.target = '_blank';
+    accountLink.rel = 'noopener';
     const nextStep = element('p', 'Want a workspace for saved checks and property records? ');
-    nextStep.append(accountLink);
+    nextStep.append(accountLink, ' Your invoice entries stay in this tab.');
     result.append(nextStep);
   }
   result.hidden = false;
