@@ -76,12 +76,22 @@ function createCommitmentCard(initialRecord) {
   controls.append(label,statusLabel);
   const actions = element('div','');
   actions.className = 'actions';
+  const draftStatus = element('span','');
+  draftStatus.setAttribute('role', 'status');
+  function updateDraftStatus() {
+    const hasEdits = evidence.value.trim() !== (record.evidence ?? '').trim() || status.value !== record.status;
+    const message = hasEdits ? 'Unsaved changes' : '';
+    if (draftStatus.textContent !== message) draftStatus.textContent = message;
+  }
+  evidence.addEventListener('input', updateDraftStatus);
+  status.addEventListener('change', updateDraftStatus);
   const update = element('button','Save update');
   update.onclick = () => {
     const updated = { ...record, evidence: evidence.value.trim(), status: status.value };
     save(records.map(item => item.id === updated.id ? updated : item));
     record = updated;
     evidence.value = updated.evidence;
+    updateDraftStatus();
     renderMetadata();
     renderSummary(storageAvailable ? 'Commitment updated. ' : 'Commitment updated for this session. ');
   };
@@ -90,7 +100,7 @@ function createCommitmentCard(initialRecord) {
   exportButton.onclick = () => download('delivery-record.txt',
     [record.title, 'Responsible: '+record.owner, 'Due: '+record.due, 'Status: '+record.status,
     'Definition of done: '+record.criteria, 'Evidence: '+record.evidence].join('\n'));
-  actions.append(update,exportButton);
+  actions.append(update, exportButton, draftStatus);
   card.append(element('h3',record.title),meta,element('p',record.criteria),controls,actions);
   return card;
 }
