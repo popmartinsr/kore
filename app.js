@@ -130,6 +130,7 @@ const result = document.querySelector('#result');
 const billingBasis = invoiceForm.elements.namedItem('basis');
 const agreedPriceLabel = document.querySelector('#agreed-price-label');
 const billedVisits = invoiceForm.elements.namedItem('count');
+const billedVisitsField = document.querySelector('#billed-visits-field');
 const invoiceExample = document.querySelector('#invoice-example');
 
 function syncBilledVisits() {
@@ -137,6 +138,7 @@ function syncBilledVisits() {
   agreedPriceLabel.textContent = perVisit ? 'Agreed price per visit ($)' : 'Agreed monthly price ($)';
   billedVisits.required = perVisit;
   billedVisits.disabled = !perVisit;
+  billedVisitsField.hidden = !perVisit;
   invoiceExample.textContent = perVisit ? 'Try a per-visit sample' : 'Try a flat monthly sample';
 }
 billingBasis.addEventListener('change', syncBilledVisits);
