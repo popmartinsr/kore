@@ -26,6 +26,9 @@ function checkInvoice(data) {
   if (visitBased && billedVisits > documentedVisits) {
     flags.push(`More visits were billed than documented. Difference: ${billedVisits - documentedVisits} (${billedVisits} billed, ${documentedVisits} documented).`);
   }
+  if (visitBased && billedVisits < documentedVisits) {
+    flags.push(`More visits were documented than billed. Difference: ${documentedVisits - billedVisits} (${documentedVisits} documented, ${billedVisits} billed). Check whether the remaining visits should appear on this invoice.`);
+  }
   if (visitBased && billedVisits > scheduledVisits) {
     flags.push(`Billed visits exceed the schedule by ${billedVisits - scheduledVisits} (${billedVisits} billed, ${scheduledVisits} scheduled). ` +
       'Check whether the additional visits were approved.');
