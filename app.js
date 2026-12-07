@@ -161,7 +161,13 @@ function syncBilledVisits() {
 }
 billingBasis.addEventListener('change', syncBilledVisits);
 syncBilledVisits();
-invoiceForm.addEventListener('input', () => {
+invoiceForm.addEventListener('invalid', ({ target }) => {
+  if (target.inputMode === 'decimal' && target.validity.patternMismatch) {
+    target.setCustomValidity('Enter a USD amount from $0 to $99,999,999.99, with up to two decimal places. For example, $1,250.50.');
+  }
+}, true);
+invoiceForm.addEventListener('input', ({ target }) => {
+  if (target.validity?.customError) target.setCustomValidity('');
   result.hidden = true;
   result.replaceChildren();
 });
@@ -179,7 +185,9 @@ invoiceExample.addEventListener('click', () => {
   if (hasEdits && !window.confirm('Replace your current invoice entries with the sample?')) return;
 
   for (const [name, value] of Object.entries(sample)) {
-    invoiceForm.elements.namedItem(name).value = value;
+    const field = invoiceForm.elements.namedItem(name);
+    field.value = value;
+    if (field.validity?.customError) field.setCustomValidity('');
   }
   lastSample = { basis: billingBasis.value, fields: sample };
   syncBilledVisits();
