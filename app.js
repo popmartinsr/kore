@@ -112,12 +112,25 @@ function createCommitmentCard(initialRecord) {
 document.querySelector('#role').addEventListener('change', event => {
   document.querySelector('[name=title]').placeholder = examples[event.target.value];
 });
-document.querySelector('#commit').addEventListener('submit', event => {
+const commitmentForm = document.querySelector('#commit');
+const commitmentRequiredFields = [
+  ['title', 'Enter a commitment.'],
+  ['owner', 'Enter the responsible person.'],
+  ['criteria', 'Describe what counts as done.']
+];
+commitmentForm.addEventListener('input', ({ target }) => {
+  if (target.validity?.customError) target.setCustomValidity('');
+});
+commitmentForm.addEventListener('submit', event => {
   event.preventDefault();
   const form = event.currentTarget;
   const fields = Object.fromEntries(new FormData(form));
-  if (['title','owner','criteria'].some(key => !fields[key].trim())) {
-    summary.textContent = 'Enter a commitment, responsible person, and definition of done.';
+  const missing = commitmentRequiredFields.find(([name]) => !fields[name].trim());
+  if (missing) {
+    const [name, message] = missing;
+    const input = form.elements.namedItem(name);
+    input.setCustomValidity(message);
+    input.reportValidity();
     return;
   }
   const record = { ...fields, id: crypto.randomUUID(), status: 'Open' };
