@@ -32,6 +32,9 @@ function save(next) {
   }
   records = next;
 }
+function filenameSuffix(value) {
+  return value.replace(/[^a-z0-9_-]+/gi, '-').slice(0, 60).replace(/^[-_]+|[-_]+$/g, '');
+}
 function download(filename, content) {
   const url = URL.createObjectURL(new Blob([content], {type:'text/plain;charset=utf-8'}));
   const link = document.createElement('a');
@@ -97,7 +100,9 @@ function createCommitmentCard(initialRecord) {
   };
   const exportButton = element('button','Export saved record');
   exportButton.className = 'secondary';
-  exportButton.onclick = () => download('delivery-record.txt',
+  const dueDate = /^\d{4}-\d{2}-\d{2}$/.test(record.due) ? record.due : '';
+  const exportName = ['kore-commitment', dueDate, filenameSuffix(record.title)].filter(Boolean).join('-') + '.txt';
+  exportButton.onclick = () => download(exportName,
     [record.title, 'Responsible: '+record.owner, 'Due: '+record.due, 'Status: '+record.status,
     'Definition of done: '+record.criteria, 'Evidence: '+record.evidence].join('\n'));
   actions.append(update, exportButton, draftStatus);
@@ -195,7 +200,7 @@ invoiceForm.addEventListener('submit', event => {
     const exportButton = element('button', 'Export invoice check');
     exportButton.className = 'secondary';
     exportButton.type = 'button';
-    const filenameReference = reference.replace(/[^a-z0-9_-]+/gi, '-').slice(0, 60).replace(/^[-_]+|[-_]+$/g, '');
+    const filenameReference = filenameSuffix(reference);
     const filenameBase = isSample ? 'kore-sample-invoice-check' : 'kore-invoice-check';
     const exportName = filenameBase + (filenameReference ? '-' + filenameReference : '') + '.txt';
     const report = [
