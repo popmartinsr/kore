@@ -168,10 +168,27 @@ invoiceForm.addEventListener('invalid', ({ target }) => {
 }, true);
 invoiceForm.addEventListener('input', ({ target }) => {
   if (target.validity?.customError) target.setCustomValidity('');
+  clearInvoiceResult();
+});
+function clearInvoiceResult() {
   result.hidden = true;
   result.replaceChildren();
-});
+}
 let lastSample = null;
+document.querySelector('#clear-invoice').addEventListener('click', () => {
+  const fields = Array.from(invoiceForm.elements).filter(field => field instanceof HTMLInputElement);
+  if (fields.some(field => field.value !== field.defaultValue || field.validity.badInput) &&
+      !window.confirm('Clear the current invoice entries and result?')) return;
+
+  const basis = billingBasis.value;
+  invoiceForm.reset();
+  billingBasis.value = basis;
+  for (const field of fields) field.setCustomValidity('');
+  lastSample = null;
+  syncBilledVisits();
+  clearInvoiceResult();
+  invoiceForm.elements.namedItem('agreed').focus();
+});
 invoiceExample.addEventListener('click', () => {
   const example = { reference: '', planned: '4', documented: '3', extras: '75', approved: '25' };
   const amounts = billingBasis.value === 'flat'
