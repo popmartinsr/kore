@@ -17,7 +17,7 @@
 <meta property="og:description" content="Try a free sample invoice check. See missing visit records, rate differences, and unapproved extras in seconds.">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="stylesheet" href="style.css?v=01e37bcee150">
-<script src="logic.js?v=209b3670dd4f" defer></script><script src="campaign.js?v=6d98304888e0" defer></script><script src="app.js?v=ff1bb0d5e7a9" defer></script>
+<script src="logic.js?v=209b3670dd4f" defer></script><script src="campaign.js?v=6d98304888e0" defer></script><script src="app.js?v=598f34f2d24a" defer></script>
 </head>
 <body>
 <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -60,5 +60,5 @@
 <label>Extras billed ($)<input name="extras" inputmode="decimal" aria-describedby="invoice-amount-format" pattern="[$]?(?:[0-9]{1,8}|[0-9]{1,3},[0-9]{3}|[0-9]{1,2}(?:,[0-9]{3}){2})(?:[.][0-9]{1,2})?" value="0" required></label>
 <label>Extras approved ($)<input name="approved" inputmode="decimal" aria-describedby="invoice-amount-format" pattern="[$]?(?:[0-9]{1,8}|[0-9]{1,3},[0-9]{3}|[0-9]{1,2}(?:,[0-9]{3}){2})(?:[.][0-9]{1,2})?" value="0" required></label>
 <label>Invoice reference (optional)<input name="reference" type="text" maxlength="80" autocomplete="off"></label>
-</div><button>Check invoice</button></form><div id="result" class="out" hidden></div></section>
+</div><div class="actions"><button>Check invoice</button><button type="button" class="secondary" id="clear-invoice">Clear invoice entries</button></div></form><div id="result" class="out" hidden></div></section>
 </main></body></html>
