@@ -235,6 +235,11 @@ invoiceForm.addEventListener('submit', event => {
   editAction.append(editButton);
   result.append(editAction);
   if (details.basis === 'flat' || details.count !== '') {
+    const { expected, billed } = invoiceBaseAmounts(details);
+    const expectedBase = 'Expected base: ' + invoiceDollars(expected);
+    const billedBase = 'Billed base: ' + invoiceDollars(billed);
+    const comparison = element('p', expectedBase + ' · ' + billedBase + ' (before extras)');
+    result.insertBefore(comparison, editAction);
     const exportButton = element('button', 'Export invoice check');
     exportButton.className = 'secondary';
     exportButton.type = 'button';
@@ -245,7 +250,7 @@ invoiceForm.addEventListener('submit', event => {
       isSample ? 'KORe sample invoice check (example data)' : 'KORe invoice check',
       ...(reference ? ['Invoice reference: ' + reference] : []),
       'Billing basis: ' + (details.basis === 'flat' ? 'Flat monthly' : 'Per visit'),
-      'Agreed rate ($): ' + details.agreed, 'Billed base ($): ' + details.billed,
+      'Agreed rate ($): ' + details.agreed, 'Billed base ($): ' + details.billed, expectedBase,
       'Scheduled visits: ' + details.planned, 'Documented visits: ' + details.documented,
       ...(details.basis === 'visit' ? ['Billed visits: ' + details.count] : []),
       'Billed extras ($): ' + details.extras, 'Approved extras ($): ' + details.approved,

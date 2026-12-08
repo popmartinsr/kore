@@ -1,24 +1,29 @@
-function checkInvoice(data) {
-  const cents = value => {
-    const [whole, fraction = ''] = String(value).replace(/^\$/, '').replaceAll(',', '').split('.');
-    return Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
-  };
-  const dollars = value => new Intl.NumberFormat('en-US', {
+function invoiceCents(value) {
+  const [whole, fraction = ''] = String(value).replace(/^\$/, '').replaceAll(',', '').split('.');
+  return Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
+}
+function invoiceDollars(value) {
+  return new Intl.NumberFormat('en-US', {
     style: 'currency', currency: 'USD'
   }).format(value / 100);
+}
+function invoiceBaseAmounts(data) {
+  const units = data.basis === 'visit' ? Number(data.count) : 1;
+  return { expected: invoiceCents(data.agreed) * units, billed: invoiceCents(data.billed) };
+}
+function checkInvoice(data) {
   const visitBased = data.basis === 'visit';
   if (visitBased && data.count === '') return ['Enter the number of billed visits.'];
   const scheduledVisits = Number(data.planned);
   const documentedVisits = Number(data.documented);
   const billedVisits = visitBased ? Number(data.count) : 0;
-  const expected = cents(data.agreed) * (visitBased ? billedVisits : 1);
+  const { expected, billed } = invoiceBaseAmounts(data);
   const flags = [];
-  const billed = cents(data.billed);
   if (billed !== expected) {
     const difference = billed - expected;
     const comparison = difference > 0 ? ' above ' : ' below ';
-    flags.push('Billed base is ' + dollars(Math.abs(difference)) + comparison +
-      'the agreed amount of ' + dollars(expected) + '.');
+    flags.push('Billed base is ' + invoiceDollars(Math.abs(difference)) + comparison +
+      'the agreed amount of ' + invoiceDollars(expected) + '.');
   }
   if (documentedVisits < scheduledVisits) {
     flags.push(`Scheduled visits missing documentation: ${scheduledVisits - documentedVisits} (${scheduledVisits} scheduled, ${documentedVisits} documented). Confirm the visit history.`);
@@ -33,8 +38,8 @@ function checkInvoice(data) {
     flags.push(`Billed visits exceed the schedule by ${billedVisits - scheduledVisits} (${billedVisits} billed, ${scheduledVisits} scheduled). ` +
       'Check whether the additional visits were approved.');
   }
-  if (cents(data.extras) > cents(data.approved)) {
-    flags.push(dollars(cents(data.extras) - cents(data.approved)) +
+  if (invoiceCents(data.extras) > invoiceCents(data.approved)) {
+    flags.push(invoiceDollars(invoiceCents(data.extras) - invoiceCents(data.approved)) +
       ' in billed extras exceeds the recorded approval total.');
   }
   return flags;
