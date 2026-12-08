@@ -16,8 +16,8 @@
 <meta property="og:title" content="KORe | Check service invoices before they go out">
 <meta property="og:description" content="Try a free sample invoice check. See missing visit records, rate differences, and unapproved extras in seconds.">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
-<link rel="stylesheet" href="style.css?v=01e37bcee150">
-<script src="logic.js?v=209b3670dd4f" defer></script><script src="campaign.js?v=6d98304888e0" defer></script><script src="app.js?v=598f34f2d24a" defer></script>
+<link rel="stylesheet" href="style.css?v=abe343b0e642">
+<script src="logic.js?v=209b3670dd4f" defer></script><script src="campaign.js?v=6d98304888e0" defer></script><script src="app.js?v=3499dd14800c" defer></script>
 </head>
 <body>
 <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -26,7 +26,8 @@
 <p><strong>Trying KORe?</strong> Run the sample below with no sign-in. Create a free beta account for the separate workspace.</p>
 <p class="muted">Pilot records stay in this browser. Export important records before clearing browser data. This pilot has no accounts, cloud sync, email reminders, or paid checkout.</p>
 <section><h2>Add a commitment</h2>
-<form id="commit">
+<p id="commit-unavailable" class="muted">If the commitment form stays disabled, enable JavaScript or reload the page.</p>
+<form id="commit"><fieldset id="commit-controls" class="pilot-fields" disabled>
 <div class="grid">
 <label>Workflow<select name="role" id="role"><option>Entrepreneur</option><option>Business leader</option><option>Contractor</option><option>Property manager</option></select></label>
 <label>Commitment<input name="title" required maxlength="160" placeholder="Deliver a client milestone"></label>
@@ -34,10 +35,10 @@
 <label>Due date<input type="date" name="due" required></label>
 <label>Definition of done<textarea name="criteria" required maxlength="1600"></textarea></label>
 <label>Evidence note or link<textarea name="evidence" maxlength="2400"></textarea></label>
-</div><button>Add commitment</button></form></section>
+</div><button>Add commitment</button></fieldset></form></section>
 <section><h2>Commitments</h2><p id="summary" aria-live="polite"></p><div id="records"></div></section>
 <section id="invoice-check"><h2>Check a service invoice</h2>
-<button class="secondary" type="button" id="invoice-example">Try a per-visit sample</button>
+<button class="secondary" type="button" id="invoice-example" disabled>Try a per-visit sample</button>
 <p>Check one service line at a time. Enter distinct documented visits for the billing period. Missing records flag a documentation gap.</p>
 <p id="invoice-amount-format" class="muted">Enter USD amounts such as $1,250.50, with up to two decimal places.</p>
 <details id="visit-count-help">
@@ -49,7 +50,8 @@
 </ul>
 <p>A missing record is a reason to check the visit history. The count alone can’t establish whether the visit happened.</p>
 </details>
-<form id="invoice">
+<p id="invoice-unavailable" class="muted">If the invoice checker stays disabled, enable JavaScript or reload the page.</p>
+<form id="invoice"><fieldset id="invoice-controls" class="pilot-fields" disabled>
 <div class="grid">
 <label>Billing basis<select name="basis"><option value="visit">Per visit</option><option value="flat">Flat monthly</option></select></label>
 <label><span id="agreed-price-label">Agreed price per visit ($)</span><input name="agreed" inputmode="decimal" aria-describedby="invoice-amount-format" pattern="[$]?(?:[0-9]{1,8}|[0-9]{1,3},[0-9]{3}|[0-9]{1,2}(?:,[0-9]{3}){2})(?:[.][0-9]{1,2})?" required></label>
@@ -60,5 +62,5 @@
 <label>Extras billed ($)<input name="extras" inputmode="decimal" aria-describedby="invoice-amount-format" pattern="[$]?(?:[0-9]{1,8}|[0-9]{1,3},[0-9]{3}|[0-9]{1,2}(?:,[0-9]{3}){2})(?:[.][0-9]{1,2})?" value="0" required></label>
 <label>Extras approved ($)<input name="approved" inputmode="decimal" aria-describedby="invoice-amount-format" pattern="[$]?(?:[0-9]{1,8}|[0-9]{1,3},[0-9]{3}|[0-9]{1,2}(?:,[0-9]{3}){2})(?:[.][0-9]{1,2})?" value="0" required></label>
 <label>Invoice reference (optional)<input name="reference" type="text" maxlength="80" autocomplete="off"></label>
-</div><div class="actions"><button>Check invoice</button><button type="button" class="secondary" id="clear-invoice">Clear invoice entries</button></div></form><div id="result" class="out" hidden></div></section>
+</div><div class="actions"><button>Check invoice</button><button type="button" class="secondary" id="clear-invoice">Clear invoice entries</button></div></fieldset></form><div id="result" class="out" hidden></div></section>
 </main></body></html>
