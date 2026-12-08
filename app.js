@@ -286,7 +286,7 @@ invoiceForm.addEventListener('submit', event => {
     accountLink.target = '_blank';
     accountLink.rel = 'noopener';
     const nextStep = element('p', 'Want a workspace for saved checks and property records? ');
-    nextStep.append(accountLink, ' Your invoice entries stay in this tab.');
+    nextStep.append(accountLink, ' Export this check to keep your results. The beta starts with its own records.');
     result.append(nextStep);
   }
   result.hidden = false;
