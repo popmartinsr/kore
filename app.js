@@ -89,6 +89,7 @@ function createCommitmentCard(initialRecord) {
   evidence.addEventListener('input', updateDraftStatus);
   status.addEventListener('change', updateDraftStatus);
   const update = element('button','Save update');
+  update.setAttribute('aria-label', update.textContent + ' for ' + record.title);
   update.onclick = () => {
     const updated = { ...record, evidence: evidence.value.trim(), status: status.value };
     save(records.map(item => item.id === updated.id ? updated : item));
@@ -99,6 +100,7 @@ function createCommitmentCard(initialRecord) {
     renderSummary(storageAvailable ? 'Commitment updated. ' : 'Commitment updated for this session. ');
   };
   const exportButton = element('button','Export saved record');
+  exportButton.setAttribute('aria-label', exportButton.textContent + ' for ' + record.title);
   exportButton.className = 'secondary';
   const dueDate = /^\d{4}-\d{2}-\d{2}$/.test(record.due) ? record.due : '';
   const exportName = ['kore-commitment', dueDate, filenameSuffix(record.title)].filter(Boolean).join('-') + '.txt';
