@@ -25,9 +25,9 @@
 <main id="main-content" tabindex="-1">
 <p><strong>Trying KORe?</strong> Run the sample below with no sign-in. Create a free beta account for the separate workspace.</p>
 <p class="muted">Pilot records stay in this browser. Export important records before clearing browser data. This pilot has no accounts, cloud sync, email reminders, or paid checkout.</p>
-<section><h2>Add a commitment</h2>
+<section><h2 id="commit-heading">Add a commitment</h2>
 <p id="commit-unavailable" class="muted">If the commitment form stays disabled, enable JavaScript or reload the page.</p>
-<form id="commit"><fieldset id="commit-controls" class="pilot-fields" disabled>
+<form id="commit" tabindex="-1" aria-labelledby="commit-heading"><fieldset id="commit-controls" class="pilot-fields" disabled>
 <div class="grid">
 <label>Workflow<select name="role" id="role"><option>Entrepreneur</option><option>Business leader</option><option>Contractor</option><option>Property manager</option></select></label>
 <label>Commitment<input name="title" required maxlength="160" placeholder="Deliver a client milestone"></label>
@@ -37,7 +37,7 @@
 <label>Evidence note or link<textarea name="evidence" maxlength="2400"></textarea></label>
 </div><button>Add commitment</button></fieldset></form></section>
 <section><h2>Commitments</h2><p id="summary" aria-live="polite"></p><div id="records"></div></section>
-<section id="invoice-check"><h2>Check a service invoice</h2>
+<section id="invoice-check" tabindex="-1" aria-labelledby="invoice-heading"><h2 id="invoice-heading">Check a service invoice</h2>
 <button class="secondary" type="button" id="invoice-example" disabled>Try a per-visit sample</button>
 <p>Check one service line at a time. Enter distinct documented visits for the billing period. Missing records flag a documentation gap.</p>
 <p id="invoice-amount-format" class="muted">Enter USD amounts such as $1,250.50, with up to two decimal places.</p>
