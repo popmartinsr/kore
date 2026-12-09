@@ -1,5 +1,5 @@
 function invoiceCents(value) {
-  const [whole, fraction = ''] = String(value).replace(/^\$/, '').replaceAll(',', '').split('.');
+  const [whole, fraction = ''] = String(value).trim().replace(/^\$/, '').replaceAll(',', '').split('.');
   return Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
 }
 function invoiceDollars(value) {
