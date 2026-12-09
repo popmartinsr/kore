@@ -266,6 +266,13 @@ invoiceForm.addEventListener('submit', event => {
     const expectedBaseWithBasis = expectedBase + ' (' + expectedBaseBasis + ')';
     const comparison = element('p', expectedBaseWithBasis + ' · ' + billedBase + ' (before extras)');
     result.insertBefore(comparison, editAction);
+    const billedExtras = invoiceCents(details.extras);
+    const approvedExtras = invoiceCents(details.approved);
+    if (billedExtras || approvedExtras) {
+      const extrasComparison = 'Billed extras: ' + invoiceDollars(billedExtras) +
+        ' · Approved extras: ' + invoiceDollars(approvedExtras);
+      result.insertBefore(element('p', extrasComparison), editAction);
+    }
     const exportButton = element('button', 'Export invoice check');
     exportButton.className = 'secondary';
     exportButton.type = 'button';
