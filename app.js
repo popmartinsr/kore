@@ -43,22 +43,30 @@ function download(filename, content) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+function localDateKey() {
+  const today = new Date();
+  return [today.getFullYear(), today.getMonth() + 1, today.getDate()]
+    .map(value => String(value).padStart(2, '0')).join('-');
+}
+function isPastDue(record, today) {
+  return record.due < today && record.status !== 'Completed';
+}
 function renderSummary(message = '') {
+  const today = localDateKey();
+  const pastDue = records.filter(record => isPastDue(record, today)).length;
+  const pastDueNote = pastDue ? ' · ' + pastDue + ' past due' : '';
   const count = records.length
     ? records.filter(record => record.status === 'Completed').length + ' completed of ' + records.length
     : 'Add your first commitment above.';
   const storageNote = storageAvailable ? '' : ' Browser storage is unavailable. Export records before closing.';
-  summary.textContent = message + count + storageNote;
+  summary.textContent = message + count + pastDueNote + storageNote;
 }
 function createCommitmentCard(initialRecord) {
   let record = initialRecord;
-  const today = new Date();
-  const dateKey = [today.getFullYear(), today.getMonth()+1, today.getDate()]
-    .map(value => String(value).padStart(2,'0')).join('-');
   const card = element('article','');
   const meta = element('p','');
   function renderMetadata() {
-    const overdue = record.due < dateKey && record.status !== 'Completed';
+    const overdue = isPastDue(record, localDateKey());
     meta.textContent = [record.role, record.owner, record.due,
       overdue ? record.status + ' · Past due' : record.status].join(' · ');
     meta.className = overdue ? 'flag' : '';
