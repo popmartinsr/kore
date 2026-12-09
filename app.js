@@ -196,9 +196,15 @@ function clearInvoiceResult() {
   result.replaceChildren();
 }
 let lastSample = null;
-document.querySelector('#clear-invoice').addEventListener('click', () => {
+function matchesInvoiceSample(details) {
+  return lastSample?.basis === details.basis &&
+    Object.entries(lastSample.fields).every(([name, value]) => (details[name] ?? '') === value);
+}
+function clearInvoiceEntries() {
   const fields = Array.from(invoiceForm.elements).filter(field => field instanceof HTMLInputElement);
-  if (fields.some(field => field.value !== field.defaultValue || field.validity.badInput) &&
+  const details = Object.fromEntries(new FormData(invoiceForm));
+  const canClearSample = matchesInvoiceSample(details) && fields.every(field => !field.validity.badInput);
+  if (!canClearSample && fields.some(field => field.value !== field.defaultValue || field.validity.badInput) &&
       !window.confirm('Clear the current invoice entries and result?')) return;
 
   const basis = billingBasis.value;
@@ -209,7 +215,8 @@ document.querySelector('#clear-invoice').addEventListener('click', () => {
   syncBilledVisits();
   clearInvoiceResult();
   invoiceForm.elements.namedItem('agreed').focus();
-});
+}
+document.querySelector('#clear-invoice').addEventListener('click', clearInvoiceEntries);
 invoiceExample.addEventListener('click', () => {
   const example = { reference: '', planned: '4', documented: '3', extras: '75', approved: '25' };
   const amounts = billingBasis.value === 'flat'
@@ -236,8 +243,7 @@ invoiceForm.addEventListener('submit', event => {
   const details = Object.fromEntries(new FormData(event.currentTarget));
   const flags = checkInvoice(details);
   const reference = (details.reference ?? '').trim();
-  const isSample = lastSample?.basis === details.basis &&
-    Object.entries(lastSample.fields).every(([name, value]) => (details[name] ?? '') === value);
+  const isSample = matchesInvoiceSample(details);
   const summaryText = flags.length ? 'Review these items' : 'No discrepancies in the entries provided';
   const heading = element('h3', isSample ? 'Sample invoice: ' + summaryText : summaryText);
   heading.tabIndex = -1;
@@ -254,6 +260,14 @@ invoiceForm.addEventListener('submit', event => {
   editButton.onclick = () => billingBasis.focus();
   const editAction = element('p', '');
   editAction.append(editButton);
+  if (isSample) {
+    const startButton = element('button', 'Start your own invoice check');
+    startButton.type = 'button';
+    startButton.className = 'secondary';
+    startButton.onclick = clearInvoiceEntries;
+    editAction.className = 'actions';
+    editAction.append(startButton);
+  }
   result.append(editAction);
   if (details.basis === 'flat' || details.count !== '') {
     const { expected, billed } = invoiceBaseAmounts(details);
