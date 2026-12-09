@@ -51,9 +51,17 @@ function localDateKey() {
 function isPastDue(record, today) {
   return record.due < today && record.status !== 'Completed';
 }
+const pastDueJump = document.querySelector('#jump-past-due');
+pastDueJump.addEventListener('click', () => {
+  const today = localDateKey();
+  const [earliest] = records.filter(record => isPastDue(record, today))
+    .sort((a, b) => a.due.localeCompare(b.due));
+  if (earliest) document.getElementById('commitment-title-' + earliest.id)?.focus();
+});
 function renderSummary(message = '') {
   const today = localDateKey();
   const pastDue = records.filter(record => isPastDue(record, today)).length;
+  pastDueJump.hidden = pastDue === 0;
   const pastDueNote = pastDue ? ' · ' + pastDue + ' past due' : '';
   const count = records.length
     ? records.filter(record => record.status === 'Completed').length + ' completed of ' + records.length
@@ -116,7 +124,10 @@ function createCommitmentCard(initialRecord) {
     [record.title, 'Responsible: '+record.owner, 'Due: '+record.due, 'Status: '+record.status,
     'Definition of done: '+record.criteria, 'Evidence: '+record.evidence].join('\n'));
   actions.append(update, exportButton, draftStatus);
-  card.append(element('h3',record.title),meta,element('p',record.criteria),controls,actions);
+  const heading = element('h3', record.title);
+  heading.id = 'commitment-title-' + record.id;
+  heading.tabIndex = -1;
+  card.append(heading, meta, element('p', record.criteria), controls, actions);
   return card;
 }
 document.querySelector('#role').addEventListener('change', event => {

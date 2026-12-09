@@ -17,7 +17,7 @@
 <meta property="og:description" content="Try a free sample invoice check. See missing visit records, rate differences, and unapproved extras in seconds.">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="stylesheet" href="style.css?v=abe343b0e642">
-<script src="logic.js?v=16cee678a7b5" defer></script><script src="campaign.js?v=6d98304888e0" defer></script><script src="app.js?v=a31292d54a61" defer></script>
+<script src="logic.js?v=16cee678a7b5" defer></script><script src="campaign.js?v=6d98304888e0" defer></script><script src="app.js?v=71428049e821" defer></script>
 </head>
 <body>
 <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -36,7 +36,7 @@
 <label>Definition of done<textarea name="criteria" required maxlength="1600"></textarea></label>
 <label>Evidence note or link<textarea name="evidence" maxlength="2400"></textarea></label>
 </div><button>Add commitment</button></fieldset></form></section>
-<section><h2>Commitments</h2><p id="summary" aria-live="polite"></p><div id="records"></div></section>
+<section><h2>Commitments</h2><p id="summary" aria-live="polite"></p><button id="jump-past-due" class="secondary" type="button" hidden>Go to earliest past-due commitment</button><div id="records"></div></section>
 <section id="invoice-check" tabindex="-1" aria-labelledby="invoice-heading"><h2 id="invoice-heading">Check a service invoice</h2>
 <button class="secondary" type="button" id="invoice-example" disabled>Try a per-visit sample</button>
 <p>Check one service line at a time. Enter distinct documented visits for the billing period. Missing records flag a documentation gap.</p>
