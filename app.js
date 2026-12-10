@@ -280,6 +280,9 @@ invoiceForm.addEventListener('submit', event => {
     const expectedBaseWithBasis = expectedBase + ' (' + expectedBaseBasis + ')';
     const comparison = element('p', expectedBaseWithBasis + ' · ' + billedBase + ' (before extras)');
     result.insertBefore(comparison, editAction);
+    const visitCounts = [Number(details.planned) + ' scheduled', Number(details.documented) + ' documented'];
+    if (details.basis === 'visit') visitCounts.push(Number(details.count) + ' billed');
+    result.insertBefore(element('p', 'Visits: ' + visitCounts.join(' · ')), editAction);
     const billedExtras = invoiceCents(details.extras);
     const approvedExtras = invoiceCents(details.approved);
     if (billedExtras || approvedExtras) {
