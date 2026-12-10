@@ -3,10 +3,15 @@ const summary = document.querySelector('#summary');
 const commitmentList = document.querySelector('#records');
 let records = [];
 let storageAvailable = true;
+let savedRecordsIncomplete = false;
 try {
   const savedRecords = JSON.parse(localStorage.getItem(key) || '[]');
   if (!Array.isArray(savedRecords)) throw new Error('Invalid records');
-  records = savedRecords;
+  records = savedRecords.filter(record => record &&
+    typeof record.id === 'string' && typeof record.title === 'string' && typeof record.due === 'string' &&
+    (record.evidence == null || typeof record.evidence === 'string'));
+  savedRecordsIncomplete = records.length !== savedRecords.length;
+  if (savedRecordsIncomplete) throw new Error('Some saved commitments are unreadable');
   localStorage.setItem(key, JSON.stringify(records));
 } catch {
   storageAvailable = false;
@@ -66,8 +71,9 @@ function renderSummary(message = '') {
   const count = records.length
     ? records.filter(record => record.status === 'Completed').length + ' completed of ' + records.length
     : 'Add your first commitment above.';
-  const storageNote = storageAvailable ? '' : ' Browser storage can’t save changes. Export records before closing.';
-  summary.textContent = message + count + pastDueNote + storageNote;
+  const missingRecordsNote = savedRecordsIncomplete ? ' Some saved commitments could not be loaded.' : '';
+  const storageNote = storageAvailable ? '' : ' Changes will last for this session only. Export records before closing.';
+  summary.textContent = message + count + pastDueNote + missingRecordsNote + storageNote;
 }
 function createCommitmentCard(initialRecord) {
   let record = initialRecord;
@@ -81,7 +87,7 @@ function createCommitmentCard(initialRecord) {
   }
   renderMetadata();
   const evidence = element('textarea', '');
-  evidence.value = record.evidence;
+  evidence.value = record.evidence ?? '';
   evidence.maxLength = 2400;
   const label = element('label', 'Evidence note or link');
   label.append(evidence);
@@ -128,7 +134,7 @@ function createCommitmentCard(initialRecord) {
   const exportName = ['kore-commitment', dueDate, filenameSuffix(record.title)].filter(Boolean).join('-') + '.txt';
   const exportRecord = () => download(exportName,
     [record.title, 'Responsible: '+record.owner, 'Due: '+record.due, 'Status: '+record.status,
-    'Definition of done: '+record.criteria, 'Evidence: '+record.evidence].join('\n'));
+    'Definition of done: '+record.criteria, 'Evidence: '+(record.evidence ?? '')].join('\n'));
   exportButton.onclick = exportRecord;
   saveAndExport.onclick = () => {
     saveUpdate();
