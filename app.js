@@ -162,6 +162,7 @@ commitmentForm.addEventListener('submit', event => {
   const role = fields.role;
   form.reset();
   form.elements.role.value = role;
+  document.getElementById('commitment-title-' + record.id)?.focus();
 });
 const betaSignupLink = document.querySelector('#beta-signup');
 const invoiceForm = document.querySelector('#invoice');
