@@ -101,14 +101,14 @@ function createCommitmentCard(initialRecord) {
   saveAndExport.setAttribute('aria-label', saveAndExport.textContent + ' for ' + record.title);
   saveAndExport.className = 'secondary';
   saveAndExport.hidden = true;
-  function updateDraftStatus() {
+  function updateDraftStatus(savedMessage = '') {
     const hasEdits = evidence.value.trim() !== (record.evidence ?? '').trim() || status.value !== record.status;
     saveAndExport.hidden = !hasEdits;
-    const message = hasEdits ? 'Unsaved changes' : '';
+    const message = hasEdits ? 'Unsaved changes' : savedMessage;
     if (draftStatus.textContent !== message) draftStatus.textContent = message;
   }
-  evidence.addEventListener('input', updateDraftStatus);
-  status.addEventListener('change', updateDraftStatus);
+  evidence.addEventListener('input', () => updateDraftStatus());
+  status.addEventListener('change', () => updateDraftStatus());
   const update = element('button','Save update');
   update.setAttribute('aria-label', update.textContent + ' for ' + record.title);
   function saveUpdate() {
@@ -116,9 +116,9 @@ function createCommitmentCard(initialRecord) {
     save(records.map(item => item.id === updated.id ? updated : item));
     record = updated;
     evidence.value = updated.evidence;
-    updateDraftStatus();
+    updateDraftStatus(storageAvailable ? 'Update saved.' : 'Update saved for this session.');
     renderMetadata();
-    renderSummary(storageAvailable ? 'Commitment updated. ' : 'Commitment updated for this session. ');
+    renderSummary();
   }
   update.onclick = saveUpdate;
   const exportButton = element('button','Export saved record');
