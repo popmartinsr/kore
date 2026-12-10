@@ -4,11 +4,11 @@ const commitmentList = document.querySelector('#records');
 let records = [];
 let storageAvailable = true;
 try {
-  records = JSON.parse(localStorage.getItem(key) || '[]');
-  if (!Array.isArray(records)) throw new Error('Invalid records');
+  const savedRecords = JSON.parse(localStorage.getItem(key) || '[]');
+  if (!Array.isArray(savedRecords)) throw new Error('Invalid records');
+  records = savedRecords;
   localStorage.setItem(key, JSON.stringify(records));
 } catch {
-  records = [];
   storageAvailable = false;
 }
 const examples = {
@@ -66,7 +66,7 @@ function renderSummary(message = '') {
   const count = records.length
     ? records.filter(record => record.status === 'Completed').length + ' completed of ' + records.length
     : 'Add your first commitment above.';
-  const storageNote = storageAvailable ? '' : ' Browser storage is unavailable. Export records before closing.';
+  const storageNote = storageAvailable ? '' : ' Browser storage can’t save changes. Export records before closing.';
   summary.textContent = message + count + pastDueNote + storageNote;
 }
 function createCommitmentCard(initialRecord) {
