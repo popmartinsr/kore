@@ -97,8 +97,13 @@ function createCommitmentCard(initialRecord) {
   actions.className = 'actions';
   const draftStatus = element('span','');
   draftStatus.setAttribute('role', 'status');
+  const saveAndExport = element('button', 'Save and export update');
+  saveAndExport.setAttribute('aria-label', saveAndExport.textContent + ' for ' + record.title);
+  saveAndExport.className = 'secondary';
+  saveAndExport.hidden = true;
   function updateDraftStatus() {
     const hasEdits = evidence.value.trim() !== (record.evidence ?? '').trim() || status.value !== record.status;
+    saveAndExport.hidden = !hasEdits;
     const message = hasEdits ? 'Unsaved changes' : '';
     if (draftStatus.textContent !== message) draftStatus.textContent = message;
   }
@@ -106,7 +111,7 @@ function createCommitmentCard(initialRecord) {
   status.addEventListener('change', updateDraftStatus);
   const update = element('button','Save update');
   update.setAttribute('aria-label', update.textContent + ' for ' + record.title);
-  update.onclick = () => {
+  function saveUpdate() {
     const updated = { ...record, evidence: evidence.value.trim(), status: status.value };
     save(records.map(item => item.id === updated.id ? updated : item));
     record = updated;
@@ -114,16 +119,23 @@ function createCommitmentCard(initialRecord) {
     updateDraftStatus();
     renderMetadata();
     renderSummary(storageAvailable ? 'Commitment updated. ' : 'Commitment updated for this session. ');
-  };
+  }
+  update.onclick = saveUpdate;
   const exportButton = element('button','Export saved record');
   exportButton.setAttribute('aria-label', exportButton.textContent + ' for ' + record.title);
   exportButton.className = 'secondary';
   const dueDate = /^\d{4}-\d{2}-\d{2}$/.test(record.due) ? record.due : '';
   const exportName = ['kore-commitment', dueDate, filenameSuffix(record.title)].filter(Boolean).join('-') + '.txt';
-  exportButton.onclick = () => download(exportName,
+  const exportRecord = () => download(exportName,
     [record.title, 'Responsible: '+record.owner, 'Due: '+record.due, 'Status: '+record.status,
     'Definition of done: '+record.criteria, 'Evidence: '+record.evidence].join('\n'));
-  actions.append(update, exportButton, draftStatus);
+  exportButton.onclick = exportRecord;
+  saveAndExport.onclick = () => {
+    saveUpdate();
+    exportRecord();
+    exportButton.focus();
+  };
+  actions.append(update, exportButton, saveAndExport, draftStatus);
   const heading = element('h3', record.title);
   heading.id = 'commitment-title-' + record.id;
   heading.tabIndex = -1;
