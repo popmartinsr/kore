@@ -183,6 +183,7 @@ commitmentForm.addEventListener('submit', event => {
   document.getElementById('commitment-title-' + record.id)?.focus();
 });
 const betaSignupLink = document.querySelector('#beta-signup');
+const invoiceGuideLink = document.querySelector('#invoice-guide-link');
 const invoiceForm = document.querySelector('#invoice');
 const result = document.querySelector('#result');
 const billingBasis = invoiceForm.elements.namedItem('basis');
@@ -270,7 +271,13 @@ invoiceForm.addEventListener('submit', event => {
   if (flags.length) {
     const items = element('ul','');
     items.append(...flags.map(flag => element('li',flag)));
-    result.append(items);
+    const helpLink = element('a', invoiceGuideLink.textContent);
+    helpLink.href = invoiceGuideLink.href;
+    helpLink.target = invoiceGuideLink.target;
+    helpLink.rel = invoiceGuideLink.rel;
+    const helpAction = element('p', '');
+    helpAction.append(helpLink);
+    result.append(items, helpAction);
   }
   if (reference) result.append(element('p', 'Invoice reference: ' + reference));
   const editButton = element('button', 'Edit invoice entries');
