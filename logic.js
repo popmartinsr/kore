@@ -29,7 +29,8 @@ function checkInvoice(data) {
     flags.push(`Scheduled visits missing documentation: ${scheduledVisits - documentedVisits} (${scheduledVisits} scheduled, ${documentedVisits} documented). Confirm the visit history.`);
   }
   if (visitBased && billedVisits > documentedVisits) {
-    flags.push(`More visits were billed than documented. Difference: ${billedVisits - documentedVisits} (${billedVisits} billed, ${documentedVisits} documented).`);
+    flags.push(`More visits were billed than documented. Difference: ${billedVisits - documentedVisits} (${billedVisits} billed, ${documentedVisits} documented). ` +
+      'Compare the invoice with the visit records and request any missing work orders or service tickets.');
   }
   if (visitBased && billedVisits < documentedVisits) {
     flags.push(`More visits were documented than billed. Difference: ${documentedVisits - billedVisits} (${documentedVisits} documented, ${billedVisits} billed). Check whether the remaining visits should appear on this invoice.`);
