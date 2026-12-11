@@ -245,7 +245,7 @@ invoiceExample.addEventListener('click', () => {
   const sample = { ...example, ...amounts };
   const hasEdits = Object.keys(sample).some(name => {
     const field = invoiceForm.elements.namedItem(name);
-    return field.value !== (lastSample?.fields[name] ?? field.defaultValue);
+    return field.validity.badInput || field.value !== (lastSample?.fields[name] ?? field.defaultValue);
   });
   if (hasEdits && !window.confirm('Replace your current invoice entries with the sample?')) return;
 
