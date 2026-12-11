@@ -297,17 +297,20 @@ invoiceForm.addEventListener('submit', event => {
   result.append(editAction);
   if (details.basis === 'flat' || details.count !== '') {
     const { expected, billed } = invoiceBaseAmounts(details);
+    const scheduledVisits = Number(details.planned);
+    const documentedVisits = Number(details.documented);
+    const billedVisitCount = Number(details.count ?? 0);
     const expectedBase = 'Expected base: ' + invoiceDollars(expected);
     const billedBase = 'Billed base: ' + invoiceDollars(billed);
     const expectedBaseBasis = details.basis === 'flat'
       ? 'agreed monthly price'
-      : invoiceDollars(invoiceCents(details.agreed)) + ' per visit × ' + Number(details.count) +
-        (Number(details.count) === 1 ? ' billed visit' : ' billed visits');
+      : invoiceDollars(invoiceCents(details.agreed)) + ' per visit × ' + billedVisitCount +
+        (billedVisitCount === 1 ? ' billed visit' : ' billed visits');
     const expectedBaseWithBasis = expectedBase + ' (' + expectedBaseBasis + ')';
     const comparison = element('p', expectedBaseWithBasis + ' · ' + billedBase + ' (before extras)');
     result.insertBefore(comparison, editAction);
-    const visitCounts = [Number(details.planned) + ' scheduled', Number(details.documented) + ' documented'];
-    if (details.basis === 'visit') visitCounts.push(Number(details.count) + ' billed');
+    const visitCounts = [scheduledVisits + ' scheduled', documentedVisits + ' documented'];
+    if (details.basis === 'visit') visitCounts.push(billedVisitCount + ' billed');
     result.insertBefore(element('p', 'Visits: ' + visitCounts.join(' · ')), editAction);
     const billedExtras = invoiceCents(details.extras);
     const approvedExtras = invoiceCents(details.approved);
@@ -327,8 +330,8 @@ invoiceForm.addEventListener('submit', event => {
       ...(reference ? ['Invoice reference: ' + reference] : []),
       'Billing basis: ' + (details.basis === 'flat' ? 'Flat monthly' : 'Per visit'),
       'Agreed rate ($): ' + details.agreed, 'Billed base ($): ' + details.billed, expectedBaseWithBasis,
-      'Scheduled visits: ' + details.planned, 'Documented visits: ' + details.documented,
-      ...(details.basis === 'visit' ? ['Billed visits: ' + details.count] : []),
+      'Scheduled visits: ' + scheduledVisits, 'Documented visits: ' + documentedVisits,
+      ...(details.basis === 'visit' ? ['Billed visits: ' + billedVisitCount] : []),
       'Billed extras ($): ' + details.extras, 'Approved extras ($): ' + details.approved,
       '', ...(flags.length ? flags : ['No discrepancies in the entries provided.'])
     ].join('\n');
