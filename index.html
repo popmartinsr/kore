@@ -44,9 +44,9 @@
 <details id="visit-count-help">
 <summary>Which visit counts should I enter?</summary>
 <ul>
-<li><strong>Scheduled:</strong> Visits the agreement or service schedule calls for in this billing period.</li>
-<li><strong>Documented:</strong> Visits with a work order, service ticket, or other record. Count each visit once.</li>
-<li><strong>Billed:</strong> Visits charged on the invoice. Enter this count for per-visit billing.</li>
+<li><strong>Scheduled:</strong> <span id="scheduled-visits-help">Visits the agreement or service schedule calls for in this billing period.</span></li>
+<li><strong>Documented:</strong> <span id="documented-visits-help">Visits with a work order, service ticket, or other record. Count each visit once.</span></li>
+<li><strong>Billed:</strong> <span id="billed-visits-help">Visits charged on the invoice. Enter this count for per-visit billing.</span></li>
 </ul>
 <p>A missing record is a reason to check the visit history. The count alone can’t establish whether the visit happened.</p>
 </details>
@@ -57,9 +57,9 @@
 <label>Billing basis<select name="basis"><option value="visit">Per visit</option><option value="flat">Flat monthly</option></select></label>
 <label><span id="agreed-price-label">Agreed price per visit ($)</span><input name="agreed" inputmode="decimal" aria-describedby="invoice-amount-format" pattern="\s*[$]?(?:[0-9]{1,8}|[0-9]{1,3},[0-9]{3}|[0-9]{1,2}(?:,[0-9]{3}){2})(?:[.][0-9]{1,2})?\s*" required></label>
 <label>Billed base before extras ($)<input name="billed" inputmode="decimal" aria-describedby="invoice-amount-format" pattern="\s*[$]?(?:[0-9]{1,8}|[0-9]{1,3},[0-9]{3}|[0-9]{1,2}(?:,[0-9]{3}){2})(?:[.][0-9]{1,2})?\s*" required></label>
-<label>Scheduled visits<input name="planned" type="number" min="0" max="10000" required></label>
-<label>Documented visits<input name="documented" type="number" min="0" max="10000" required></label>
-<label id="billed-visits-field">Billed visits<input name="count" type="number" min="0" max="10000" required></label>
+<label>Scheduled visits<input name="planned" type="number" aria-describedby="scheduled-visits-help" min="0" max="10000" required></label>
+<label>Documented visits<input name="documented" type="number" aria-describedby="documented-visits-help" min="0" max="10000" required></label>
+<label id="billed-visits-field">Billed visits<input name="count" type="number" aria-describedby="billed-visits-help" min="0" max="10000" required></label>
 <label>Extras billed ($)<input name="extras" inputmode="decimal" aria-describedby="invoice-amount-format" pattern="\s*[$]?(?:[0-9]{1,8}|[0-9]{1,3},[0-9]{3}|[0-9]{1,2}(?:,[0-9]{3}){2})(?:[.][0-9]{1,2})?\s*" value="0" required></label>
 <label>Extras approved ($)<input name="approved" inputmode="decimal" aria-describedby="invoice-amount-format" pattern="\s*[$]?(?:[0-9]{1,8}|[0-9]{1,3},[0-9]{3}|[0-9]{1,2}(?:,[0-9]{3}){2})(?:[.][0-9]{1,2})?\s*" value="0" required></label>
 <label>Invoice reference (optional)<input name="reference" type="text" maxlength="80" autocomplete="off"></label>
