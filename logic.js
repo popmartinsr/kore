@@ -41,7 +41,8 @@ function checkInvoice(data) {
   }
   if (invoiceCents(data.extras) > invoiceCents(data.approved)) {
     flags.push(invoiceDollars(invoiceCents(data.extras) - invoiceCents(data.approved)) +
-      ' in billed extras exceeds the recorded approval total.');
+      ' in billed extras exceeds the recorded approval total. ' +
+      'Compare the extra charges with approved change orders or other written approvals.');
   }
   return flags;
 }
