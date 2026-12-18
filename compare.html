@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src blob:; connect-src https://cdn.jsdelivr.net blob:; img-src 'self' blob: data:; style-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Compare invoices, bids and RFPs | KORe</title>
+<link rel="stylesheet" href="style.css?v=abe343b0e642">
+<link rel="stylesheet" href="compare.css">
+<script src="compare.js" defer></script>
+</head><body>
+<a class="skip-link" href="#main">Skip to documents</a>
+<header><div class="hero"><a href="./"><img class="wordmark" alt="KORe home" width="176" src="wordmark.svg"></a>
+<div class="eyebrow">Document comparison · USD</div>
+<h1>Compare invoices, bids and RFPs</h1>
+<p>Check a bill against a quote or see how each bid answers your request for proposal (RFP).</p>
+</div></header>
+<main id="main">
+<a href="./#invoice-check">← Back to the service invoice check</a>
+<section><h2>1. Add documents</h2>
+<p>Add 2–5 documents, one per file. Use a clear photo, screenshot, PDF (up to 8 pages), JPG, PNG, WebP, CSV or TXT. Limit 15 MB each.</p>
+<p class="muted">KORe downloads reading tools from jsDelivr as needed. Your documents stay on this device and are cleared from this tool on reload. Use English text and US dollar amounts.</p>
+<noscript>Enable JavaScript to compare documents.</noscript>
+<fieldset class="pilot-fields" id="inputs">
+<div id="drop"><label>Choose files or photos<input type="file" multiple id="files" accept="image/jpeg,image/png,image/webp,.pdf,.txt,.csv"></label>Drop files here or paste a screenshot.</div>
+<div class="actions"><label class="camera">Take a photo<input type="file" id="photo" accept="image/*" capture="environment"></label>
+<button id="manual" class="secondary">Enter manually</button><button id="sample" class="secondary">Try invoice vs. bid</button><button id="demo" class="secondary">Try RFP vs. bids</button></div>
+</fieldset>
+<p role="status" id="status"></p><div role="alert" id="errors"></div>
+</section>
+<section hidden id="review"><h2>2. Review details</h2>
+<p>Check each total, line and scope against the original. Text recognition can miss or misread charges. Choose RFP for your requirements and Bid for each proposal. For price comparisons, use the same item name for equivalent work. Include quantities and exclusions in scope notes.</p>
+<div id="cards"></div>
+<label id="baseline">Compare against<select id="base"></select></label>
+<p><label class="confirm"><input type="checkbox" id="verified"> I reviewed the extracted details against the originals.</label></p>
+<div class="actions"><button id="compare">Compare documents</button><button id="clear" class="secondary">Clear all</button></div>
+<p role="alert" class="flag" id="warning"></p></section>
+<section hidden id="report" tabindex="-1" aria-labelledby="heading"><h2 id="heading">3. Comparison</h2>
+<div id="results"></div><p>Review differences with the vendor. Matching labels do not guarantee equivalent quantities, terms or scope.</p>
+<button id="print">Print or save as PDF</button></section>
+<template id="card"><article>
+<h3></h3><details><summary>Review or paste source text</summary><label>Correct or paste the original wording<textarea class="source" rows="7" maxlength="200000"></textarea></label><button class="secondary reread">Refresh fields from text</button></details>
+<div class="grid">
+<label>Vendor or document name<input class="name" maxlength="120" required></label>
+<label>Document type<select class="kind"><option>Bid</option><option>Invoice</option><option>RFP</option><option>Other</option></select></label>
+<label class="price">Full total ($)<input class="total" required inputmode="decimal" placeholder="Check the original"></label>
+</div>
+<div class="prices"><strong>Line items</strong><p class="muted">Add taxes and discounts separately. Leave empty for totals only.</p><div class="rows"></div><button class="secondary plus">+ Add line item</button></div>
+<label class="requirements">RFP requirements · one per line
+<textarea rows="8" maxlength="25000" placeholder="Include a 24-month warranty"></textarea>
+Review all suggested lines. Add any missing clauses, including attachments and deadlines.</label>
+<label>Scope, dates and exclusions<textarea class="notes" maxlength="1200"></textarea></label>
+<p><button class="secondary remove">Remove document</button></p>
+</article></template>
+</main></body></html>

@@ -1,0 +1,514 @@
+'use strict';
+const assets = {
+  "api": [
+    "tesseract.js@6.0.1/dist/tesseract.min.js",
+    "sha256-EP/3hIQGd1nEMCigKnLXbQuQ6xcwK7I7WKnsVBC8kos="
+  ],
+  "worker": [
+    "tesseract.js@6.0.1/dist/worker.min.js",
+    "sha256-OGRVmQQyOcDrbbCKZQSpLc3CkiAFNfPpM5zXfERDuEI="
+  ],
+  "core": [
+    "tesseract.js-core@6.1.2/tesseract-core-lstm.wasm.js",
+    "sha256-d1o1328q4QDgJglEPmvVyvzQeYPdYXVFTKSkMqdzBoc="
+  ],
+  "english": [
+    "@tesseract.js-data/eng@1.0.0/4.0.0_best_int/eng.traineddata.gz",
+    "sha256-RbTLNGckrBd08cNvQvGCuIe82yjr5j5v/5CsQfP8/5E="
+  ],
+  "pdf": [
+    "pdfjs-dist@5.4.624/legacy/build/pdf.min.mjs",
+    "sha256-JGsIj0FDWWN+ZAN1Oh6BXKpL0g6cZFvkte9MifQFqvo="
+  ],
+  "pdfWorker": [
+    "pdfjs-dist@5.4.624/legacy/build/pdf.worker.min.mjs",
+    "sha256-iLKaZW7PCxBMLvG2IL4JnFI74qV/J/u4pCvaxrjJpMA="
+  ]
+};
+
+const el = id => document.getElementById(id);
+const cards = () => Array.from(el('cards').children);
+const say = message => { el('status').textContent = message; };
+function add(parent, tag, text) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  parent.append(node);
+  return node;
+}
+
+// Fetch only versioned, integrity-checked reader assets. No document requests.
+const resources = new Map();
+async function asset(key) {
+  if (resources.has(key)) return resources.get(key);
+  const [path, integrity] = assets[key];
+  const response = await fetch('https://cdn.jsdelivr.net/npm/' + path, {
+    integrity, credentials: 'omit', signal: AbortSignal.timeout(45000)
+  });
+  if (!response.ok) throw Error('Reader unavailable');
+  const data = await response.arrayBuffer();
+  const value = URL.createObjectURL(new Blob([data], {type:'text/javascript'}));
+  resources.set(key, value);
+  return value;
+}
+let reader, pdf;
+async function recognize(canvas) {
+  if (!reader) {
+    say('Loading the English text reader…');
+    const [api, workerPath, core, data] = await Promise.all(
+      ['api','worker','core','english'].map(asset));
+    if (!window.Tesseract) await new Promise((resolve,reject) => {
+      const script = document.createElement('script');
+      script.onload = resolve;
+      script.onerror = reject;
+      script.src = api;
+      document.head.append(script);
+    });
+    // Serve the verified English model from memory inside the OCR worker.
+    const boot = URL.createObjectURL(new Blob([
+      'const read=self.fetch.bind(self);self.fetch=(url,opts)=>String(url).endsWith("eng.traineddata.gz")?read('+JSON.stringify(data)+'):read(url,opts);importScripts('+JSON.stringify(workerPath)+');'
+    ], {type:'text/javascript'}));
+    reader = await Tesseract.createWorker('eng', 1, {
+      workerPath:boot, workerBlobURL:false, corePath:core+'#core.js', cacheMethod:'none',
+      logger: event => {
+        if (event.status === 'recognizing text') say('Reading text… '+Math.round(100*event.progress)+'%');
+      }
+    });
+    URL.revokeObjectURL(boot);
+  }
+  const result = await reader.recognize(canvas);
+  return result.data.text;
+}
+function surface(w,h,scale) {
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.ceil(w*scale);
+  canvas.height = Math.ceil(h*scale);
+  const ctx = canvas.getContext('2d',{alpha:false});
+  ctx.fillStyle = 'white';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  return ctx;
+}
+async function photo(file) {
+  const image = await createImageBitmap(file);
+  try {
+    const {width:w,height:h} = image;
+    const ctx = surface(w,h,Math.min(2,2600/Math.max(w,h)));
+    ctx.drawImage(image,0,0,ctx.canvas.width,ctx.canvas.height);
+    return await recognize(ctx.canvas);
+  } finally { image.close(); }
+}
+async function readPDF(file) {
+  if (!pdf) {
+    const [lib,worker] = await Promise.all(['pdf','pdfWorker'].map(asset));
+    pdf = await import(lib);
+    pdf.GlobalWorkerOptions.workerSrc = worker;
+  }
+  const task = pdf.getDocument({data:await file.arrayBuffer(), isEvalSupported:false, enableXfa:false});
+  try {
+    const doc = await task.promise;
+    if (doc.numPages > 8) throw new RangeError();
+    const pages = [];
+    for (let n=1;n<=doc.numPages;n++) {
+      say('Reading page '+n+' of '+doc.numPages+'…');
+      const page = await doc.getPage(n);
+      const content = await page.getTextContent();
+      let line = '', lastY;
+      for (const part of content.items) {
+        if (!part.str) continue;
+        const y = part.transform[5];
+        line += (Math.abs(y-lastY)>3 ? '\n':' ') + part.str;
+        lastY = y;
+      }
+      if (line.trim().length<18) {
+        const size = page.getViewport({scale:1});
+        const view = page.getViewport({scale:Math.min(3,2500/Math.max(size.width,size.height))});
+        const ctx = surface(view.width,view.height,1);
+        await page.render({canvasContext:ctx,viewport:view}).promise;
+        line = await recognize(ctx.canvas);
+      }
+      pages.push(line);
+      page.cleanup();
+    }
+    return pages.join('\n');
+  } finally { await task.destroy(); }
+}
+async function extract(file) {
+  if (/\.pdf$/i.test(file.name) || file.type==='application/pdf') return readPDF(file);
+  if (/\.(txt|csv)$/i.test(file.name)) {
+    if (file.size>200000) throw new RangeError();
+    return file.text();
+  }
+  if (/^image\/(png|jpeg|webp|heic|heif)$/i.test(file.type) || /\.(jpe?g|png|webp)$/i.test(file.name)) return photo(file);
+  throw Error('Unsupported type');
+}
+function cents(value) {
+  const m=value.trim().match(/^(-?)\$?\s*(\d{1,9}|\d{1,3}(?:,\d{3}){1,2})(?:\.(\d{1,2}))?$/);
+  if (!m) return null;
+  return (m[1] ? -1:1)*(Number(m[2].replaceAll(',',''))*100+Number((m[3]||'').padEnd(2,'0')));
+}
+function parse(text) {
+  const items=[], totals=new Set();
+  const heading=text.match(/\b(request for proposals?|rfp|invoice|bid|quote|estimate|proposal|quotation)\b/i)?.[0].toLowerCase();
+  const kind = !heading ? 'Other' : heading==='invoice' ? 'Invoice'
+    : heading==='rfp' || heading.startsWith('request') ? 'RFP' : 'Bid';
+  for (let line of text.split(/\r?\n/)) {
+    if (line.length>400) continue;
+    line=line.replaceAll('"','').trim();
+    if (/^\s*[^,]+,\d+,\d+(?:\.\d{1,2})?,\d+(?:\.\d{1,2})?$/.test(line)) {
+      const fields=line.split(',');
+      line=fields[0]+' | '+fields[3];
+    }
+    const match=line.match(/^(.+?)(?:[\s|,:;]+|(?=\$))(-?\$?\s*(?:\d{1,3}(?:,\d{3}){1,2}|\d{1,9})(?:\.\d{1,2})?)$/);
+    if (!match) continue;
+    const label=match[1].trim().replace(/\s+\d+\s+(?:x\s*)?\$?\d+(?:\.\d{2})?$/i,''), value=cents(match[2]);
+    if (value===null || !/[a-z]/i.test(label)) continue;
+    const number=(value/100).toFixed(2);
+    if (/^(?:(?:grand|invoice|quote|bid|estimate|proposal|contract|project)\s+)?total(?:\s+(?:amount|due|price|cost|usd))?$/i.test(label)) totals.add(number);
+    else if (!/^(?:sub\s*total|balance|amount due|payment|paid|deposit|invoice|quote|estimate|bid|date|page|phone|order|po|account|customer|tax id|reference)\b/i.test(label)
+        && /[$.]|[,|;]/.test(line)) items.push(label.replaceAll('|',' ')+' | '+number);
+  }
+  return {kind,total:totals.size===1 ? [...totals][0]:'',items:items.join('\n')};
+}
+const assessments=new Map();
+function invalidate() {
+  el('report').hidden=true;
+  el('results').replaceChildren();
+  el('warning').textContent='';
+  el('verified').checked=false;
+}
+function refresh() {
+  invalidate();
+  const list=cards(), base=el('base'), previous=base.value;
+  base.replaceChildren();
+  list.forEach((card,i)=>{
+    const name=(i+1)+'. '+(card.querySelector('.name').value.trim() || 'Untitled');
+    card.querySelector('h3').textContent=name;
+    base.add(new Option(name,card.id));
+  });
+  if (list.some(card=>card.id===previous)) base.value=previous;
+  el('review').hidden=!list.length;
+  el('baseline').hidden=list.some(c=>c.querySelector('.kind').value==='RFP');
+  el('demo').disabled=!!list.length;
+  el('sample').disabled=!!list.length;
+  el('manual').disabled=list.length>=5;
+}
+let sequence=0;
+function insert(name,source) {
+  const card=el('card').content.firstElementChild.cloneNode(true);
+  card.id='doc-'+(++sequence);
+  card.querySelector('.name').value=name.slice(0,120);
+  card.querySelector('.source').value=source;
+  card.querySelector('details').open=!source;
+  card.querySelector('.kind').onchange=()=>{toggle(card); refresh();};
+  card.querySelector('.plus').onclick=()=>{row(card).focus();invalidate();};
+  card.querySelector('.reread').onclick=()=>{
+    if (confirm('Rebuild the type, totals, line items and requirements from this text? This replaces any corrections in those fields.')) {
+      fill(card);
+      refresh();
+    }
+  };
+  fill(card);
+  card.querySelector('.remove').onclick=()=>{
+    assessments.clear();
+    const preview=card.querySelector('img');
+    if(preview) URL.revokeObjectURL(preview.src);
+    card.remove();
+    refresh();
+    say('Document removed.');
+    el('files').focus();
+  };
+  el('cards').append(card);
+  refresh();
+  return card;
+}
+el('cards').oninput=refresh;
+el('base').onchange=invalidate;
+el('manual').onclick=()=>insert('','').querySelector('.name').focus();
+el('sample').onclick=()=>{
+  insert('Sample bid','BID\nLabor $350.00\nParts $125.00\nTotal $475.00');
+  insert('Sample invoice','INVOICE\nLabor $400.00\nParts $125.00\nDelivery $25.00\nTotal $550.00');
+  say('Two samples added. Check the numbers below.');
+  cards()[0].querySelector('.name').focus();
+};
+el('clear').onclick=()=>{
+  if (!confirm('Clear all documents and results from this page?')) return;
+  assessments.clear();
+  for(const preview of el('cards').querySelectorAll('img')) URL.revokeObjectURL(preview.src);
+  el('cards').replaceChildren();
+  refresh();
+  say('Documents cleared.');
+  el('errors').textContent='';
+  el('files').focus();
+};
+async function receive(files) {
+  if (el('inputs').disabled || !files.length) return;
+  const errors=el('errors');
+  errors.textContent='';
+  if (files.length+cards().length>5) {
+    errors.textContent='Choose fewer files. The limit is five documents including those already added.';
+    return;
+  }
+  el('inputs').disabled=true;
+  el('review').inert=true;
+  invalidate();
+  let added=0;
+  try {
+    for (const file of files) {
+      say('Reading '+file.name+'…');
+      if (!file.size || file.size>15*1024*1024) {
+        add(errors,'p',file.name+': Choose a nonempty file up to 15 MB.');
+        continue;
+      }
+      let timer;
+      try {
+        const text=await Promise.race([extract(file),new Promise((_,reject)=>{
+          timer=setTimeout(()=>reject(Error('Timeout')),120000);
+        })]);
+        if (!text.trim() || text.length>200000) throw Error('Unreadable');
+        const card=insert(file.name,text);
+        if(/^image\/(?:png|jpeg|webp)$/i.test(file.type)) {
+          const image=document.createElement('img');
+          image.alt='Original '+file.name;
+          image.src=URL.createObjectURL(file);
+          image.loading='lazy';
+          card.querySelector('summary').after(image);
+        }
+        added++;
+      } catch (error) {
+
+        add(errors,'p',file.name+': Could not read this file. Check your internet connection, try a clearer image or an unlocked PDF of up to 8 pages, or enter the details manually.');
+      } finally { clearTimeout(timer); }
+    }
+  } finally {
+    if (reader) reader.terminate();
+    reader=null;
+    el('inputs').disabled=false;
+    el('review').inert=false;
+    say(added+' of '+files.length+' added. '+(added?'Review each document below.':''));
+  }
+}
+
+
+
+el('files').onchange=el('photo').onchange=event=>{
+  const files=Array.from(event.target.files);
+  event.target.value='';
+  receive(files);
+};
+document.addEventListener('paste',event=>{
+  if (event.clipboardData?.files.length) {
+    event.preventDefault();
+    receive(Array.from(event.clipboardData.files));
+  }
+});
+for (const action of ['dragover','dragleave','drop']) document.addEventListener(action,event=>{
+  if (!event.dataTransfer.types.includes('Files')) return;
+  event.preventDefault();
+  el('drop').classList.toggle('active',action==='dragover');
+  if (action==='drop') receive(Array.from(event.dataTransfer.files));
+});
+function row(card,name='',price='') {
+  const line=add(card.querySelector('.rows'),'div','');
+  line.className='line';
+  const item=add(add(line,'label','Item'),'input','');
+  item.value=name;
+  item.maxLength=160;
+  const amount=add(add(line,'label','Amount ($)'),'input','');
+  amount.inputMode='decimal';
+  amount.value=price;
+  const remove=add(line,'button','×');
+  remove.setAttribute('aria-label','Remove line item');
+  remove.onclick=()=>{line.remove();invalidate();card.querySelector('.plus').focus();};
+  return item;
+}
+function toggle(card) {
+  const rfp=card.querySelector('.kind').value==='RFP';
+  card.querySelector('.requirements').hidden=!rfp;
+  card.querySelector('.price').hidden=card.querySelector('.prices').hidden=rfp;
+}
+function sentences(text) {
+  return text.split(/\n|(?<=[.!?])\s+/).map(s=>s.trim().replace(/^(?:[-•*]|\d+[.)])\s+/,'')).filter(Boolean);
+}
+function fill(card) {
+  const text=card.querySelector('.source').value;
+  const info=parse(text);
+  card.querySelector('.kind').value=info.kind;
+  card.querySelector('.total').value=info.total;
+  card.querySelector('.rows').replaceChildren();
+  if(info.items) for(const line of info.items.split('\n').slice(0,100)) row(card,...line.split(' | '));
+  const clauses=sentences(text).filter(s=>s.length>4 && !/^(rfp\b|request for proposals?\b|requirements:?$)/i.test(s));
+  card.querySelector('.requirements textarea').value=clauses.slice(0,100).join('\n');
+  if (clauses.length>100 || info.items.split('\n').length>100) {
+    add(el('errors'),'p','Only the first 100 candidate lines were imported. Check the source and split long documents.');
+  }
+  toggle(card);
+}
+el('demo').onclick=()=>{
+  insert('Sample RFP','REQUEST FOR PROPOSAL\nInclude 12 maintenance visits per year.\nProvide a 24 month parts warranty.\nInclude after-hours emergency service.');
+  insert('Sample bid A','BID\n12 maintenance visits per year included.\n24 month parts warranty included.\nAfter-hours emergency service excluded.\nTotal $4800.00');
+  insert('Sample bid B','BID\n12 maintenance visits per year included.\n12 month parts warranty included.\nTotal $4250.00');
+  say('Sample RFP and two bids added.');
+  cards()[0].querySelector('.requirements textarea').focus();
+};
+const usd=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
+const money=n=>usd.format(n/100);
+const delta=n=>n===0?'No change':(n>0?'+':'−')+money(Math.abs(n));
+function read(card,i,rfpMode) {
+  const get=selector=>card.querySelector(selector).value.trim();
+  const name=get('.name'),kind=get('.kind');
+  const title=(i+1)+'. '+name+' ('+kind+')';
+  if (!name) throw Error('Enter a name for document '+(i+1)+'.');
+  const notes=get('.notes');
+  if(kind==='RFP') {
+    const clauses=get('.requirements textarea').split('\n').map(s=>s.trim()).filter(Boolean);
+    if(!clauses.length || clauses.length>100) throw Error('Enter 1–100 RFP requirements, one per line.');
+    return {title,kind,clauses,notes};
+  }
+  if(rfpMode && kind!=='Bid') throw Error('For an RFP review, select one RFP and mark each proposal as Bid.');
+  const total=cents(get('.total'));
+  if(total===null && (!rfpMode || get('.total'))) throw Error(title+' — check the full total. Use a value like 1250.00.');
+  const items=new Map();
+  let sum=0;
+  for(const line of card.querySelectorAll('.line')) {
+    const [label,amount]=Array.from(line.querySelectorAll('input'),field=>field.value.trim());
+    if(!label && !amount) continue;
+    const price=cents(amount);
+    if(!label || price===null) throw Error(title+' — complete or remove the unfinished line item.');
+    const key=label.toLowerCase().replace(/\s+/g,' ');
+    const prior=items.get(key);
+    items.set(key,{label,price:(prior?.price||0)+price,count:(prior?.count||0)+1});
+    sum+=price;
+  }
+  return {title,kind,total,items,sum,notes,lines:sentences(get('.source')+'\n'+notes)};
+}
+function summary(parent,d) {
+  add(parent,'h3',d.title);
+  if(d.kind!=='RFP') {
+    add(parent,'strong',d.total===null?'No price entered':money(d.total));
+    if(d.items.size && d.total!==null && d.sum!==d.total)
+      add(parent,'p','Check arithmetic. Entered lines total '+money(d.sum)+', a difference of '+delta(d.sum-d.total)+' from the stated total.').className='flag';
+    if(!d.items.size) add(parent,'p','No itemized charges entered.');
+  }
+  if(d.notes) add(parent,'p',d.notes);
+}
+function priceTable(parent,base,d) {
+  const diff=d.total-base.total;
+  add(parent,'p',delta(diff)+' vs. '+base.title+(base.total>0 && diff?' ('+(100*diff/base.total).toFixed(1)+'%)':'')).className='out';
+  const keys=new Set([...base.items.keys(),...d.items.keys()]);
+  if(!keys.size) return;
+  const table=add(parent,'table','');
+  const head=add(add(table,'thead',''),'tr','');
+  for(const name of ['Item','Baseline','Compared','Change']) add(head,'th',name).scope='col';
+  const body=add(table,'tbody','');
+  for(const key of keys) {
+    const a=base.items.get(key), b=d.items.get(key);
+    const tr=add(body,'tr','');
+    add(tr,'th',(a||b).label).scope='row';
+    for(const v of [a,b]) add(tr,'td',v?money(v.price)+(v.count>1?' ('+v.count+' lines)':''):'Unlisted');
+    add(tr,'td',a&&b?delta(b.price-a.price):a?'Check omission':'Check addition');
+  }
+}
+// Rank excerpts by shared words. Never infer compliance from a keyword match.
+function words(s) {
+  return new Set((s.toLowerCase().match(/[a-z]{3,}/g)||[])
+    .filter(w=>!['must','shall','the','and','for','with','are','will','include','included','provide','required','all','bid','from','per'].includes(w))
+    .map(w=>w.replace(/s$/,'')));
+}
+function evidence(requirement,lines) {
+  const keys=words(requirement);
+  const hits=lines.map(({line,terms})=>{
+    const score=[...keys].filter(w=>terms.has(w)).length;
+    return {line,score};
+  }).filter(hit=>hit.score>0).sort((a,b)=>b.score-a.score);
+  if(!hits.length) return ['No matching wording found. Check the complete bid.', 'Ask the bidder to identify where this requirement is covered.'];
+  const quote=hits.slice(0,3).map(hit=>hit.line).join('\n');
+  const flags=[];
+  if(/\b(?:no|not|excludes?|excluded|exclusions?|optional|except|unless|additional|extra|tbd|allowance|subject to|by others)\b/i.test(quote)) flags.push('Possible exclusion or condition. Confirm what the price covers.');
+  const numbers=s=>s.replaceAll(',','').match(/\d+(?:\.\d+)?/g)||[];
+  if(numbers(requirement).some(n=>!numbers(quote).includes(n))) flags.push('Number differs or is missing. Confirm quantity, term and units.');
+  if(hits[0].score<keys.size) flags.push('Partial wording match. Check the remaining details.');
+  return [quote,flags.join(' ')||'Check context, units and terms before marking covered.'];
+}
+function reviewBid(parent,base,d) {
+  const area=add(parent,'article','');
+  summary(area,d);
+  const count=add(area,'p','');
+  count.setAttribute('aria-live','polite');
+  const states=['Needs review','Covered','Discrepancy','Clarify','Missing'];
+  function tally() {
+    const values=Array.from(area.querySelectorAll('select'),s=>s.value);
+    count.textContent=states.map(s=>s+' '+values.filter(v=>v===s).length).join(' · ');
+  }
+  const indexed=d.lines.map(line=>({line,terms:words(line)}));
+  base.clauses.forEach((req,i)=>{
+    const panel=add(area,'div','');
+    panel.className='clause';
+    add(panel,'strong',(i+1)+'. '+req);
+    const [quote,flag]=evidence(req,indexed);
+    add(panel,'p',quote);
+    add(panel,'p',flag).className='flag';
+    const decision=add(add(panel,'label','Your assessment'),'select','');
+    for(const state of states) decision.add(new Option(state,state));
+    const note=add(add(panel,'label','Evidence or question for the bidder'),'textarea','');
+    const ask=add(panel,'button','Draft a clarification question');
+    ask.className='secondary';
+    ask.onclick=()=>{
+      const question='For “'+req+'” please identify the bid section, confirm what is included in your price, and list any exceptions or additional costs.';
+      if(!note.value.includes(question)) note.value+=(note.value?'\n':'')+question;
+      if(decision.value==='Needs review') decision.value='Clarify';
+      note.oninput();
+      note.focus();
+    };
+    const key=JSON.stringify([base.id,d.id,i,req,quote]);
+    const saved=assessments.get(key);
+    if(saved) { decision.value=saved.state; note.value=saved.note; }
+    const paper=add(panel,'p','');
+    paper.className='paper';
+    decision.onchange=note.oninput=()=>{
+      assessments.set(key,{state:decision.value,note:note.value});
+      tally();
+      paper.textContent=decision.value+' — '+note.value;
+    };
+    paper.textContent=decision.value+' — '+note.value;
+  });
+  tally();
+}
+el('compare').onclick=()=>{
+  const list=cards(), results=el('results');
+  el('warning').textContent='';
+  try {
+    if(list.length<2) throw Error('Add at least two documents above.');
+    if(!el('verified').checked) throw Error('Review the details and check the confirmation box first.');
+    const rfpMode=el('baseline').hidden;
+    const docs=list.map((c,i)=>({...read(c,i,rfpMode),id:c.id}));
+    const base=rfpMode?docs.find(d=>d.kind==='RFP'):docs[el('base').selectedIndex];
+    if(rfpMode && docs.filter(d=>d.kind==='RFP').length!==1) throw Error('Use one RFP at a time.');
+    results.replaceChildren();
+    summary(results,base);
+    if(rfpMode) add(results,'p','Suggested excerpts use shared words from the source text and notes. Check the entire bid for exceptions. Your assessments and questions appear in the printed report.').className='out';
+    if(rfpMode) {
+      const bids=docs.filter(d=>d!==base);
+      const priced=bids.filter(d=>d.total!==null);
+      const lowest=Math.min(...priced.map(d=>d.total));
+      add(results,'h3','Bid overview');
+      for (const d of bids) {
+        const description=d.total===null?'Price not provided':money(d.total)+
+          (priced.length>1 && d.total>lowest?' ('+money(d.total-lowest)+' above lowest entered bid)':'');
+        add(results,'p',d.title+' · '+description);
+      }
+      add(results,'p','Compare scope and exclusions before choosing a price.');
+    }
+    for(const d of docs) if(d!==base) {
+      if(rfpMode) reviewBid(results,base,d);
+      else {
+        const block=add(results,'article','');
+        summary(block,d);
+        priceTable(block,base,d);
+      }
+    }
+    el('report').hidden=false;
+    el('report').focus();
+    el('report').scrollIntoView();
+  } catch(error) { el('warning').textContent=error.message; }
+};
+el('print').onclick=()=>window.print();
+
