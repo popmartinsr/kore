@@ -413,6 +413,31 @@ function words(s) {
     .filter(w=>!['must','shall','the','and','for','with','are','will','include','included','provide','required','all','bid','from','per'].includes(w))
     .map(w=>w.replace(/s$/,'')));
 }
+// Keep a duration with its unit and source line. A hotline's hours cannot
+// supply a missing warranty term. Do not infer equivalent contract periods.
+function durations(text) {
+  const units = {
+    min:'minute', minute:'minute', hr:'hour', hour:'hour', day:'day',
+    wk:'week', week:'week', mo:'month', month:'month', yr:'year', year:'year'
+  };
+  const pattern = /\b(\d+(?:\.\d+)?)\s*[-‐‑–]?\s*(?:(business|calendar|working)\s+)?(minutes?|mins?|hours?|hrs?|days?|weeks?|wks?|months?|mos?|years?|yrs?)\b/gi;
+  return Array.from(text.matchAll(pattern), ([,amount,qualifier,unit])=>{
+    const n=Number(amount);
+    const label=units[unit.toLowerCase().replace(/s$/,'')];
+    return n+' '+(qualifier ? qualifier.toLowerCase()+' ':'')+label+(n===1?'':'s');
+  });
+}
+function durationWarning(requirement,hits) {
+  const expected=durations(requirement);
+  if (!expected.length) return '';
+  const lead=durations(hits[0].line);
+  const missing=expected.filter(term=>!lead.includes(term));
+  if (!missing.length) return '';
+  const found=lead.length ? 'Closest bid line mentions '+lead.join(', ')+'.' :
+    'No duration found in the closest bid line.';
+  return 'Duration to verify. RFP specifies '+missing.join(', ')+'. '+found+
+    ' Confirm the term and units with the bidder.';
+}
 function evidence(requirement,lines) {
   const keys=words(requirement);
   const hits=lines.map(({line,terms})=>{
@@ -423,6 +448,8 @@ function evidence(requirement,lines) {
   const quote=hits.slice(0,3).map(hit=>hit.line).join('\n');
   const flags=[];
   if(/\b(?:no|not|excludes?|excluded|exclusions?|optional|except|unless|additional|extra|tbd|allowance|subject to|by others)\b/i.test(quote)) flags.push('Possible exclusion or condition. Confirm what the price covers.');
+  const duration=durationWarning(requirement,hits);
+  if(duration) flags.push(duration);
   const numbers=s=>s.replaceAll(',','').match(/\d+(?:\.\d+)?/g)||[];
   if(numbers(requirement).some(n=>!numbers(quote).includes(n))) flags.push('Number differs or is missing. Confirm quantity, term and units.');
   if(hits[0].score<keys.size) flags.push('Partial wording match. Check the remaining details.');
