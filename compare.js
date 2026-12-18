@@ -378,7 +378,7 @@ function read(card,i,rfpMode) {
     items.set(key,{label,price:(prior?.price||0)+price,count:(prior?.count||0)+1});
     sum+=price;
   }
-  return {title,kind,total,items,sum,notes,lines:sentences(get('.source')+'\n'+notes)};
+  return {title,kind,total,items,sum,notes,source:get('.source')};
 }
 function summary(parent,d) {
   add(parent,'h3',d.title);
@@ -438,14 +438,44 @@ function durationWarning(requirement,hits) {
   return 'Duration to verify. RFP specifies '+missing.join(', ')+'. '+found+
     ' Confirm the term and units with the bidder.';
 }
+// Keep standalone exclusion headings with the following item or marked list.
+// Stop at section boundaries. Never carry scope from a bid into reviewer notes.
+function bidLines(text) {
+  const result=[];
+  let heading='', started=false;
+  for (const raw of text.split(/\r?\n/)) {
+    const line=raw.trim();
+    const bullet=/^(?:[-•*–—▪]|\d+[.)]|[a-z][.)])\s+/i;
+    const item=line.replace(bullet,'');
+    if (/^(?:(?:scope|bid|work|specific|general)\s+)?(?:exclusions?|excluded (?:work|items|services|scope)|not included|by others)\s*[:–—-]?$/i.test(item)) {
+      heading=item;
+      started=false;
+      continue;
+    }
+    if (!line && heading && !started) continue;
+    const boundary=!line || /:$/.test(item) ||
+      /^(?:inclusions?|include[ds]?|included (?:work|items|services|scope)|scope(?: of work)?|pricing|price|terms(?: and conditions)?|notes?|assumptions|clarifications|alternates?|options?|(?:grand )?total|payment terms|proposal|bid)\s*[:–—-]?$/i.test(item) ||
+      /^(?:total|subtotal|price|tax)\s*[:$0-9]/i.test(item);
+    if (boundary || (started && !bullet.test(line))) heading='';
+    if (heading) {
+      result.push({line:heading+'\n'+item,terms:words(item),underHeading:true});
+      started=true;
+    } else {
+      for (const part of sentences(line)) result.push({line:part,terms:words(part)});
+    }
+  }
+  return result;
+}
 function evidence(requirement,lines) {
   const keys=words(requirement);
-  const hits=lines.map(({line,terms})=>{
+  const hits=lines.map(({line,terms,underHeading})=>{
     const score=[...keys].filter(w=>terms.has(w)).length;
-    return {line,score};
+    return {line,score,underHeading};
   }).filter(hit=>hit.score>0).sort((a,b)=>b.score-a.score);
   if(!hits.length) return ['No matching wording found. Check the complete bid.', 'Ask the bidder to identify where this requirement is covered.'];
-  const closest=hits.slice(0,3).map(hit=>hit.line);
+  const top=hits.slice(0,3);
+  const headingMatch=top.find(hit=>hit.underHeading);
+  const closest=top.map(hit=>hit.line);
   const quote=closest.join('\n');
   // A scope exception can rank below repeated promises. Keep it separate so
   // its figures cannot satisfy a quantity or duration in the primary matches.
@@ -453,19 +483,19 @@ function evidence(requirement,lines) {
   const exceptions=new Set();
   for (const hit of hits.slice(3)) {
     if (hit.score<Math.min(2,keys.size) || closest.includes(hit.line)) continue;
-    if (exclusion.test(hit.line)) exceptions.add(hit.line);
+    if (hit.underHeading || exclusion.test(hit.line)) exceptions.add(hit.line);
   }
   const extra=[...exceptions].slice(0,2);
   const displayed=extra.length ? quote+'\n\nOther possible exceptions\n'+extra.join('\n') : quote;
   const flags=[];
-  if(extra.length || exclusion.test(quote) || /\b(?:no|not|optional|except|unless|additional|extra|tbd|allowance|subject to)\b/i.test(quote)) flags.push('Possible exclusion or condition. Confirm what the price covers.');
+  if(headingMatch || extra.length || exclusion.test(quote) || /\b(?:no|not|optional|except|unless|additional|extra|tbd|allowance|subject to)\b/i.test(quote)) flags.push('Possible exclusion or condition. Confirm what the price covers.');
   if(exceptions.size>extra.length) flags.push('More possible exceptions found. Review the full bid.');
   const duration=durationWarning(requirement,hits);
   if(duration) flags.push(duration);
   const numbers=s=>s.replaceAll(',','').match(/\d+(?:\.\d+)?/g)||[];
   if(numbers(requirement).some(n=>!numbers(quote).includes(n))) flags.push('Number differs or is missing. Confirm quantity, term and units.');
   if(hits[0].score<keys.size) flags.push('Partial wording match. Check the remaining details.');
-  return [displayed,flags.join(' ')||'Check context, units and terms before marking covered.',extra[0]];
+  return [displayed,flags.join(' ')||'Check context, units and terms before marking covered.',headingMatch?.line || extra[0]];
 }
 function reviewBid(parent,base,d) {
   const area=add(parent,'article','');
@@ -477,7 +507,7 @@ function reviewBid(parent,base,d) {
     const values=Array.from(area.querySelectorAll('select'),s=>s.value);
     count.textContent=states.map(s=>s+' '+values.filter(v=>v===s).length).join(' · ');
   }
-  const indexed=d.lines.map(line=>({line,terms:words(line)}));
+  const indexed=bidLines(d.source).concat(bidLines(d.notes));
   base.clauses.forEach((req,i)=>{
     const panel=add(area,'div','');
     panel.className='clause';
