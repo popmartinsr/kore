@@ -447,9 +447,9 @@ function plainScopeItem(item) {
 function bidLines(text) {
   const result=[];
   let heading='', started=false, plainCount=0;
-  for (const raw of text.split(/\r?\n/)) {
-    const line=raw.trim();
-    const bullet=/^(?:[-•*–—▪]|\d+[.)]|[a-z][.)])\s+/i;
+  const rows=text.split(/\r?\n/).map(line=>line.trim());
+  const bullet=/^(?:[-•*–—▪]|\d+[.)]|[a-z][.)])\s+/i;
+  for (const [index,line] of rows.entries()) {
     const item=line.replace(bullet,'');
     if (/^(?:(?:scope|bid|work|specific|general)\s+)?(?:exclusions?|excluded (?:work|items|services|scope)|not included|by others)\s*[:–—-]?$/i.test(item)) {
       heading=item;
@@ -463,10 +463,15 @@ function bidLines(text) {
       /^(?:total|subtotal|price|tax)\s*[:$0-9]/i.test(item);
     const marked=bullet.test(line);
     const plain=heading && !marked && plainScopeItem(item);
-    if (boundary || (started && !marked && (!plainCount || !plain || plainCount>=12))) heading='';
+    // A scan may lose a single marker between two marked exclusions.
+    // Require adjacent list items so an isolated line cannot extend the section.
+    const gap=plain && started && !plainCount && bullet.test(rows[index-1]) &&
+      bullet.test(rows[index+1] || '') && plainScopeItem(rows[index+1].replace(bullet,'')) &&
+      !/^(?:warranty|service|general|base|additional|other|project|work|technical|commercial|special)\s+(?:details|items|requirements|information|scope|services|work|specifications|warranty|provisions)$/i.test(item);
+    if (boundary || (started && !marked && ((!plainCount && !gap) || !plain || plainCount>=12))) heading='';
     if (heading) {
       // Mark omitted lines when citing a later item in a clarification.
-      const separator=started && plain ? '\n[…]\n' : '\n';
+      const separator=started ? '\n[…]\n' : '\n';
       result.push({line:heading+separator+item,terms:words(item),underHeading:true});
       plainCount=plain ? plainCount+1 : 0;
       started=true;
