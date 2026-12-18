@@ -445,15 +445,27 @@ function evidence(requirement,lines) {
     return {line,score};
   }).filter(hit=>hit.score>0).sort((a,b)=>b.score-a.score);
   if(!hits.length) return ['No matching wording found. Check the complete bid.', 'Ask the bidder to identify where this requirement is covered.'];
-  const quote=hits.slice(0,3).map(hit=>hit.line).join('\n');
+  const closest=hits.slice(0,3).map(hit=>hit.line);
+  const quote=closest.join('\n');
+  // A scope exception can rank below repeated promises. Keep it separate so
+  // its figures cannot satisfy a quantity or duration in the primary matches.
+  const exclusion=/\b(?:excludes?|excluded|excluding|exclusions?|not (?:included|covered|provided|part of)|outside (?:the )?scope|by others|billed separately|at (?:an )?(?:extra|additional) cost)\b/i;
+  const exceptions=new Set();
+  for (const hit of hits.slice(3)) {
+    if (hit.score<Math.min(2,keys.size) || closest.includes(hit.line)) continue;
+    if (exclusion.test(hit.line)) exceptions.add(hit.line);
+  }
+  const extra=[...exceptions].slice(0,2);
+  const displayed=extra.length ? quote+'\n\nOther possible exceptions\n'+extra.join('\n') : quote;
   const flags=[];
-  if(/\b(?:no|not|excludes?|excluded|exclusions?|optional|except|unless|additional|extra|tbd|allowance|subject to|by others)\b/i.test(quote)) flags.push('Possible exclusion or condition. Confirm what the price covers.');
+  if(extra.length || exclusion.test(quote) || /\b(?:no|not|optional|except|unless|additional|extra|tbd|allowance|subject to)\b/i.test(quote)) flags.push('Possible exclusion or condition. Confirm what the price covers.');
+  if(exceptions.size>extra.length) flags.push('More possible exceptions found. Review the full bid.');
   const duration=durationWarning(requirement,hits);
   if(duration) flags.push(duration);
   const numbers=s=>s.replaceAll(',','').match(/\d+(?:\.\d+)?/g)||[];
   if(numbers(requirement).some(n=>!numbers(quote).includes(n))) flags.push('Number differs or is missing. Confirm quantity, term and units.');
   if(hits[0].score<keys.size) flags.push('Partial wording match. Check the remaining details.');
-  return [quote,flags.join(' ')||'Check context, units and terms before marking covered.'];
+  return [displayed,flags.join(' ')||'Check context, units and terms before marking covered.',extra[0]];
 }
 function reviewBid(parent,base,d) {
   const area=add(parent,'article','');
@@ -470,7 +482,7 @@ function reviewBid(parent,base,d) {
     const panel=add(area,'div','');
     panel.className='clause';
     add(panel,'strong',(i+1)+'. '+req);
-    const [quote,flag]=evidence(req,indexed);
+    const [quote,flag,exception]=evidence(req,indexed);
     add(panel,'p',quote);
     add(panel,'p',flag).className='flag';
     const decision=add(add(panel,'label','Your assessment'),'select','');
@@ -479,7 +491,9 @@ function reviewBid(parent,base,d) {
     const ask=add(panel,'button','Draft a clarification question');
     ask.className='secondary';
     ask.onclick=()=>{
-      const question='For “'+req+'” please identify the bid section, confirm what is included in your price, and list any exceptions or additional costs.';
+      const question=exception && exception.length<=250
+        ? 'For “'+req+'” your bid also states “'+exception+'” Please clarify what is included and quote any additional cost.'
+        : 'For “'+req+'” please identify the bid section, confirm what is included in your price, and list any exceptions or additional costs.';
       if(!note.value.includes(question)) note.value+=(note.value?'\n':'')+question;
       if(decision.value==='Needs review') decision.value='Clarify';
       note.oninput();
