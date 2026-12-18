@@ -438,6 +438,26 @@ function durationWarning(requirement,hits) {
   return 'Duration to verify. RFP specifies '+missing.join(', ')+'. '+found+
     ' Confirm the term and units with the bidder.';
 }
+// Compare explicit service counts in the closest excerpt. A warranty or a
+// separate sentence with the same number is not evidence of the schedule.
+function serviceSchedule(text) {
+  const pattern=/(?<![\w.$,/-])(\d{1,6})\s+(?:(?:routine|scheduled|preventive|preventative|maintenance|service|site|safety|onsite|on-site|hvac|fire|alarm|system|sprinkler)\s+){0,3}(visit|inspection)s?\b(?:\s*(?:(?:per\s+|each\s+|a\s+|\/\s*)(day|week|month|quarter|year)\b|(daily|weekly|monthly|quarterly|annually|yearly)\b))?/gi;
+  const periods={daily:'day',weekly:'week',monthly:'month',quarterly:'quarter',annually:'year',yearly:'year'};
+  return Array.from(text.toLowerCase().matchAll(pattern),([,count,unit,period,adverb])=>{
+    const n=Number(count), cycle=period||periods[adverb];
+    return {n,unit,cycle,label:n+' '+unit+(n===1?'':'s')+(cycle?' per '+cycle:'')};
+  });
+}
+function scheduleWarning(requirement,line) {
+  const expected=serviceSchedule(requirement);
+  if(!expected.length) return '';
+  const offered=serviceSchedule(line);
+  const missing=expected.filter(a=>!offered.some(b=>a.unit===b.unit && a.n===b.n && (!a.cycle || a.cycle===b.cycle)));
+  if(!missing.length) return '';
+  const found=offered.length ? 'Closest bid line mentions '+offered.map(b=>b.label).join(', ')+'.' :
+    'No clear visit or inspection count found in the closest bid line.';
+  return 'Schedule to verify. RFP requests '+missing.map(a=>a.label).join(', ')+'. '+found;
+}
 // OCR can drop bullet marks. Carry scope only across a bounded run of
 // short, adjacent list items, never across prices, prose or reviewer notes.
 function plainScopeItem(item) {
@@ -447,8 +467,21 @@ function plainScopeItem(item) {
 function bidLines(text) {
   const result=[];
   let heading='', started=false, plainCount=0;
-  const rows=text.split(/\r?\n/).map(line=>line.trim());
+  let rows=text.split(/\r?\n/).map(line=>line.trim());
   const bullet=/^(?:[-•*–—▪]|\d+[.)]|[a-z][.)])\s+/i;
+  // A scan can double-space a numbered list and lose the middle marker.
+  // Only bridge one short row between matching, two-apart item numbers.
+  // Keep the original source intact and let the normal scope checks run.
+  for(let i=0;i+4<rows.length;i++) {
+    if(rows[i+1] || rows[i+3] || !rows[i+2] || !plainScopeItem(rows[i+2]) || bullet.test(rows[i+2])) continue;
+    const left=rows[i].match(/^(\d{1,3})([.)])\s+(.+)$/);
+    const right=rows[i+4].match(/^(\d{1,3})([.)])\s+(.+)$/);
+    if(left && right && left[2]===right[2] && Number(right[1])===Number(left[1])+2 &&
+        plainScopeItem(left[3]) && plainScopeItem(right[3])) {
+      rows[i+1]=rows[i+3]=null;
+    }
+  }
+  rows=rows.filter(row=>row!==null);
   for (const [index,line] of rows.entries()) {
     const item=line.replace(bullet,'');
     if (/^(?:(?:scope|bid|work|specific|general)\s+)?(?:exclusions?|excluded (?:work|items|services|scope)|not included|by others)\s*[:–—-]?$/i.test(item)) {
@@ -505,12 +538,14 @@ function evidence(requirement,lines) {
   const flags=[];
   if(headingMatch || extra.length || exclusion.test(quote) || /\b(?:no|not|optional|except|unless|additional|extra|tbd|allowance|subject to)\b/i.test(quote)) flags.push('Possible exclusion or condition. Confirm what the price covers.');
   if(exceptions.size>extra.length) flags.push('More possible exceptions found. Review the full bid.');
+  const schedule=scheduleWarning(requirement,hits[0].line);
+  if(schedule) flags.push(schedule);
   const duration=durationWarning(requirement,hits);
   if(duration) flags.push(duration);
   const numbers=s=>s.replaceAll(',','').match(/\d+(?:\.\d+)?/g)||[];
   if(numbers(requirement).some(n=>!numbers(quote).includes(n))) flags.push('Number differs or is missing. Confirm quantity, term and units.');
   if(hits[0].score<keys.size) flags.push('Partial wording match. Check the remaining details.');
-  return [displayed,flags.join(' ')||'Check context, units and terms before marking covered.',headingMatch?.line || extra[0]];
+  return [displayed,flags.join(' ')||'Check context, units and terms before marking covered.',headingMatch?.line || extra[0],schedule];
 }
 function reviewBid(parent,base,d) {
   const area=add(parent,'article','');
@@ -527,7 +562,7 @@ function reviewBid(parent,base,d) {
     const panel=add(area,'div','');
     panel.className='clause';
     add(panel,'strong',(i+1)+'. '+req);
-    const [quote,flag,exception]=evidence(req,indexed);
+    const [quote,flag,exception,schedule]=evidence(req,indexed);
     add(panel,'p',quote);
     add(panel,'p',flag).className='flag';
     const decision=add(add(panel,'label','Your assessment'),'select','');
@@ -538,6 +573,7 @@ function reviewBid(parent,base,d) {
     ask.onclick=()=>{
       const question=exception && exception.length<=250
         ? 'For “'+req+'” your bid also states “'+exception+'” Please clarify what is included and quote any additional cost.'
+        : schedule ? 'Regarding “'+req+'” — '+schedule+' How many visits or inspections does your price include, how often do they occur, and what would it cost to meet the requested schedule?'
         : 'For “'+req+'” please identify the bid section, confirm what is included in your price, and list any exceptions or additional costs.';
       if(!note.value.includes(question)) note.value+=(note.value?'\n':'')+question;
       if(decision.value==='Needs review') decision.value='Clarify';
