@@ -438,17 +438,22 @@ function durationWarning(requirement,hits) {
   return 'Duration to verify. RFP specifies '+missing.join(', ')+'. '+found+
     ' Confirm the term and units with the bidder.';
 }
-// Keep standalone exclusion headings with the following item or marked list.
-// Stop at section boundaries. Never carry scope from a bid into reviewer notes.
+// OCR can drop bullet marks. Carry scope only across a bounded run of
+// short, adjacent list items, never across prices, prose or reviewer notes.
+function plainScopeItem(item) {
+  if (item.length>100 || item.split(/\s+/).length>10 || /[$:=!?]|[.!?]\s|\d+\.\d{2}\b/.test(item)) return false;
+  return !/\b(?:includes?|included|including|provides?|provided|covers?|covered|shall|will|must|is|are|we|our|pricing|subtotal|total|payment|approved|accepted|quoted|proposal|contract|terms|conditions|inclusions?|summar(?:y|ies)|schedule of|scope of work)\b/i.test(item);
+}
 function bidLines(text) {
   const result=[];
-  let heading='', started=false;
+  let heading='', started=false, plainCount=0;
   for (const raw of text.split(/\r?\n/)) {
     const line=raw.trim();
     const bullet=/^(?:[-•*–—▪]|\d+[.)]|[a-z][.)])\s+/i;
     const item=line.replace(bullet,'');
     if (/^(?:(?:scope|bid|work|specific|general)\s+)?(?:exclusions?|excluded (?:work|items|services|scope)|not included|by others)\s*[:–—-]?$/i.test(item)) {
       heading=item;
+      plainCount=0;
       started=false;
       continue;
     }
@@ -456,9 +461,14 @@ function bidLines(text) {
     const boundary=!line || /:$/.test(item) ||
       /^(?:inclusions?|include[ds]?|included (?:work|items|services|scope)|scope(?: of work)?|pricing|price|terms(?: and conditions)?|notes?|assumptions|clarifications|alternates?|options?|(?:grand )?total|payment terms|proposal|bid)\s*[:–—-]?$/i.test(item) ||
       /^(?:total|subtotal|price|tax)\s*[:$0-9]/i.test(item);
-    if (boundary || (started && !bullet.test(line))) heading='';
+    const marked=bullet.test(line);
+    const plain=heading && !marked && plainScopeItem(item);
+    if (boundary || (started && !marked && (!plainCount || !plain || plainCount>=12))) heading='';
     if (heading) {
-      result.push({line:heading+'\n'+item,terms:words(item),underHeading:true});
+      // Mark omitted lines when citing a later item in a clarification.
+      const separator=started && plain ? '\n[…]\n' : '\n';
+      result.push({line:heading+separator+item,terms:words(item),underHeading:true});
+      plainCount=plain ? plainCount+1 : 0;
       started=true;
     } else {
       for (const part of sentences(line)) result.push({line:part,terms:words(part)});
