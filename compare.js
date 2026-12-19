@@ -140,13 +140,26 @@ async function extract(file) {
   if (/^image\/(png|jpeg|webp|heic|heif)$/i.test(file.type) || /\.(jpe?g|png|webp)$/i.test(file.name)) return photo(file);
   throw Error('Unsupported type');
 }
+// Normalize only explicit monetary signs. A label such as "Credit" alone
+// does not tell us which sign the issuer intended.
 function cents(value) {
-  const m=value.trim().match(/^(-?)\$?\s*(\d{1,9}|\d{1,3}(?:,\d{3}){1,2})(?:\.(\d{1,2}))?$/);
+  let amount=value.trim().replace(/−\s*/g,'-');
+  if (amount.startsWith('(') && amount.endsWith(')')) {
+    const inner=amount.slice(1,-1).trim();
+    if (!/^(?:\$|\d)/.test(inner) || inner.includes('-')) return null;
+    amount='-'+inner;
+  }
+  amount=amount.replace(/^\$\s*-\s*/,'-$');
+  const m=amount.match(/^(-?)\$?\s*(\d{1,9}|\d{1,3}(?:,\d{3}){1,2})(?:\.(\d{1,2}))?$/);
   if (!m) return null;
   return (m[1] ? -1:1)*(Number(m[2].replaceAll(',',''))*100+Number((m[3]||'').padEnd(2,'0')));
 }
+// Capture the sign with the amount, even when it touches the label. Keep
+// parenthesized counts such as "Filters (4)" out of the line items.
+const amountEnd=/^(.+?)(?:[\s|,:;]+|(?=[−-]?\$|\())((?:\(\s*(?:\$\s*)?|−\s*(?:\$\s*)?|\$\s*[-−]\s*|-?\$\s*|-?)(?:\d{1,3}(?:,\d{3}){1,2}|\d{1,9})(?:\.\d{1,2})?\s*\)?)$/;
 function parse(text) {
   const items=[], totals=new Set();
+  let unclearSign=false;
   const heading=text.match(/\b(request for proposals?|rfp|invoice|bid|quote|estimate|proposal|quotation)\b/i)?.[0].toLowerCase();
   const kind = !heading ? 'Other' : heading==='invoice' ? 'Invoice'
     : heading==='rfp' || heading.startsWith('request') ? 'RFP' : 'Bid';
@@ -157,16 +170,22 @@ function parse(text) {
       const fields=line.split(',');
       line=fields[0]+' | '+fields[3];
     }
-    const match=line.match(/^(.+?)(?:[\s|,:;]+|(?=\$))(-?\$?\s*(?:\d{1,3}(?:,\d{3}){1,2}|\d{1,9})(?:\.\d{1,2})?)$/);
+    const match=line.match(amountEnd);
     if (!match) continue;
+    if (match[2].startsWith('(') && !/[$.]/.test(match[2])) continue;
     const label=match[1].trim().replace(/\s+\d+\s+(?:x\s*)?\$?\d+(?:\.\d{2})?$/i,''), value=cents(match[2]);
-    if (value===null || !/[a-z]/i.test(label)) continue;
+    if (!/[a-z]/i.test(label)) continue;
+    // A separated dash may be punctuation. Leave the sign to the reviewer.
+    if (value===null || /[-−–—(]$/.test(label)) {
+      unclearSign=true;
+      continue;
+    }
     const number=(value/100).toFixed(2);
     if (/^(?:(?:grand|invoice|quote|bid|estimate|proposal|contract|project)\s+)?total(?:\s+(?:amount|due|price|cost|usd))?$/i.test(label)) totals.add(number);
     else if (!/^(?:sub\s*total|balance|amount due|payment|paid|deposit|invoice|quote|estimate|bid|date|page|phone|order|po|account|customer|tax id|reference)\b/i.test(label)
         && /[$.]|[,|;]/.test(line)) items.push(label.replaceAll('|',' ')+' | '+number);
   }
-  return {kind,total:totals.size===1 ? [...totals][0]:'',items:items.join('\n')};
+  return {kind,unclearSign,total:totals.size===1 ? [...totals][0]:'',items:items.join('\n')};
 }
 const assessments=new Map();
 function invalidate() {
@@ -370,6 +389,13 @@ function sentences(text) {
 function fill(card) {
   const text=card.querySelector('.source').value;
   const info=parse(text);
+  card.querySelector('.sign-warning')?.remove();
+  if (info.unclearSign) {
+    const warning=document.createElement('p');
+    warning.className='flag sign-warning';
+    warning.textContent='An amount with an unclear sign was skipped. Check the original and enter any missing charge or credit manually. Use -50.00 for a $50 credit.';
+    card.querySelector('details').after(warning);
+  }
   card.querySelector('.kind').value=info.kind;
   card.querySelector('.total').value=info.total;
   card.querySelector('.rows').replaceChildren();
