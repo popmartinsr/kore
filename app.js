@@ -237,27 +237,39 @@ function clearInvoiceEntries() {
   invoiceForm.elements.namedItem('agreed').focus();
 }
 document.querySelector('#clear-invoice').addEventListener('click', clearInvoiceEntries);
+const contractorSample = document.querySelector('#contractor-sample');
+const managerSample = document.querySelector('#manager-sample');
+contractorSample.addEventListener('click', () => runInvoiceSample('visit', {
+  reference: '', agreed: '125', billed: '375', planned: '4', documented: '4', count: '3', extras: '0', approved: '0'
+}, 'Match the four service records to this and earlier invoices. Check the agreement before billing for any unmatched visit.'));
+managerSample.addEventListener('click', () => runInvoiceSample('flat', {
+  reference: '', agreed: '500', billed: '550', planned: '4', documented: '4', count: '', extras: '75', approved: '25'
+}, 'Before approving payment, check the monthly rate against the agreement and the extras against signed change orders.'));
 invoiceExample.addEventListener('click', () => {
   const example = { reference: '', planned: '4', documented: '3', extras: '75', approved: '25' };
   const amounts = billingBasis.value === 'flat'
     ? { agreed: '500', billed: '550', count: '' }
     : { agreed: '125', billed: '500', count: '4' };
-  const sample = { ...example, ...amounts };
+  runInvoiceSample(billingBasis.value, { ...example, ...amounts });
+});
+
+function runInvoiceSample(basis, sample, guidance = '') {
   const hasEdits = Object.keys(sample).some(name => {
     const field = invoiceForm.elements.namedItem(name);
     return field.validity.badInput || field.value !== (lastSample?.fields[name] ?? field.defaultValue);
   });
   if (hasEdits && !window.confirm('Replace your current invoice entries with the sample?')) return;
 
+  billingBasis.value = basis;
   for (const [name, value] of Object.entries(sample)) {
     const field = invoiceForm.elements.namedItem(name);
     field.value = value;
     if (field.validity?.customError) field.setCustomValidity('');
   }
-  lastSample = { basis: billingBasis.value, fields: sample };
+  lastSample = { basis, fields: sample, guidance };
   syncBilledVisits();
   invoiceForm.requestSubmit();
-});
+}
 invoiceForm.addEventListener('submit', event => {
   event.preventDefault();
   const details = Object.fromEntries(new FormData(event.currentTarget));
@@ -268,6 +280,7 @@ invoiceForm.addEventListener('submit', event => {
   const heading = element('h3', isSample ? 'Sample invoice: ' + summaryText : summaryText);
   heading.tabIndex = -1;
   result.replaceChildren(heading);
+  if (isSample && lastSample.guidance) result.append(element('p', lastSample.guidance));
   if (flags.length) {
     const items = element('ul','');
     items.append(...flags.map(flag => element('li',flag)));
@@ -368,6 +381,7 @@ invoiceForm.addEventListener('submit', event => {
   }
   result.hidden = false;
   heading.focus();
+  if (isSample && lastSample.guidance) result.scrollIntoView({ block: "start" });
 });
 const sortedCommitments = [...records].sort((a,b) => a.due.localeCompare(b.due));
 commitmentList.replaceChildren(...sortedCommitments.map(createCommitmentCard));
@@ -378,4 +392,6 @@ if (typeof checkInvoice === 'function') {
   document.querySelector('#invoice-controls').disabled = false;
   document.querySelector('#invoice-unavailable').hidden = true;
   invoiceExample.disabled = false;
+  contractorSample.disabled = false;
+  managerSample.disabled = false;
 }

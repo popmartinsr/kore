@@ -17,13 +17,20 @@
 <meta property="og:description" content="Try a free sample invoice check. See missing visit records, rate differences, and unapproved extras in seconds.">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="stylesheet" href="style.css?v=abe343b0e642">
-<script src="logic.js?v=b3c2098fafb2" defer></script><script src="campaign.js?v=6d98304888e0" defer></script><script src="app.js?v=7ebcf07c1e47" defer></script>
+<script src="logic.js?v=b3c2098fafb2" defer></script><script src="campaign.js?v=6d98304888e0" defer></script><script src="app.js?v=ac0a0e10deaf" defer></script>
 </head>
 <body>
 <a class="skip-link" href="#main-content">Skip to main content</a>
 <header><div class="hero"><img class="wordmark" src="wordmark.svg" alt="KORe" width="440" height="130"><div class="eyebrow">Free browser pilot</div><h1>Track the promise.<br>Show the work.</h1><p>Record what’s due, attach the evidence, and check recurring service invoices before they go out or get paid.</p><nav aria-label="Quick actions"><a href="#invoice-check">Try an invoice check</a><a data-kore-campaign href="compare.html">Compare invoices, bids &amp; RFPs</a><a id="beta-signup" data-kore-campaign href="https://service-invoice-check-e672297e.base44.app/register">Join the free beta</a><a href="#commit">Add a commitment</a><a data-kore-campaign href="help.html">Help &amp; FAQ</a></nav></div></header>
 <main id="main-content" tabindex="-1">
-<p><strong>Trying KORe?</strong> <a href="#invoice-check">Try a sample invoice without signing in</a> or <a data-kore-campaign href="https://service-invoice-check-e672297e.base44.app/register">join the free beta</a> for a separate workspace.</p>
+<div id="invoice-samples" role="group" aria-labelledby="sample-heading" tabindex="-1">
+<p id="sample-heading"><strong>Try a sample invoice</strong> · No login</p>
+<div class="grid">
+<button type="button" id="contractor-sample" disabled>Contractor<br>Check for an unbilled visit</button>
+<button type="button" id="manager-sample" disabled>Property manager<br>Review monthly charges</button>
+</div>
+</div>
+<p>For a separate workspace, <a data-kore-campaign href="https://service-invoice-check-e672297e.base44.app/register">join the free beta</a>.</p>
 <p class="muted">Pilot records stay in this browser. Export important records before clearing browser data. This pilot has no accounts, cloud sync, email reminders, or paid checkout.</p>
 <section><h2 id="commit-heading">Add a commitment</h2>
 <p id="commit-unavailable" class="muted">If the commitment form stays disabled, enable JavaScript or reload the page.</p>
