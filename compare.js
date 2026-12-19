@@ -507,24 +507,36 @@ function durationWarning(requirement,hits) {
   return 'Duration to verify. RFP specifies '+missing.join(', ')+'. '+found+
     ' Confirm the term and units with the bidder.';
 }
-// Compare explicit service counts in the closest excerpt. A warranty or a
+// Compare service counts and frequencies in the closest excerpt. A warranty or a
 // separate sentence with the same number is not evidence of the schedule.
 function serviceSchedule(text) {
-  const pattern=/(?<![\w.$,/-])(\d{1,6})\s+(?:(?:routine|scheduled|preventive|preventative|maintenance|service|site|safety|onsite|on-site|hvac|fire|alarm|system|sprinkler)\s+){0,3}(visit|inspection)s?\b(?:\s*(?:(?:per\s+|each\s+|a\s+|\/\s*)(day|week|month|quarter|year)\b|(daily|weekly|monthly|quarterly|annually|yearly)\b))?/gi;
-  const periods={daily:'day',weekly:'week',monthly:'month',quarterly:'quarter',annually:'year',yearly:'year'};
-  return Array.from(text.toLowerCase().matchAll(pattern),([,count,unit,period,adverb])=>{
-    const n=Number(count), cycle=period||periods[adverb];
-    return {n,unit,cycle,label:n+' '+unit+(n===1?'':'s')+(cycle?' per '+cycle:'')};
-  });
+  // Keep billing and reporting periods separate from the service itself.
+  // "12 monthly visits" does not mean 12 visits per month. Compare the
+  // frequency there and leave the total to the separate number check.
+  const modifiers=/(?:(?:routine|scheduled|preventive|preventative|maintenance|service|site|safety|onsite|on-site|hvac|fire|alarm|system|sprinkler)\s+){0,3}/;
+  const prefix=/(?:(?<![\w.$,/-])(\d{1,6})\s+|(?<![\w-])(daily|weekly|monthly|quarterly|annual|yearly)\s+)?/;
+  const service=/(visit|inspection)s?\b/;
+  const suffix=/(?:\s*(?:(?:per\s+|each\s+|every\s+|a\s+|\/\s*)(day|week|month|quarter|year)\b|(daily|weekly|monthly|quarterly|annually|yearly)\b(?!\s+(?:billing|payments?|fees?|invoices?|reports?)\b)))?/;
+  const pattern=new RegExp([/\b/,prefix,modifiers,service,suffix].map(r=>r.source).join(''),'g');
+  const periods={daily:'day',weekly:'week',monthly:'month',quarterly:'quarter',annual:'year',annually:'year',yearly:'year'};
+  const schedules=[];
+  for(const [,count,before,unit,period,after] of text.toLowerCase().matchAll(pattern)) {
+    const cycle=period||periods[after||before];
+    if(!count && !cycle) continue;
+    const n=count ? Number(count) : null;
+    const label=n===null ? unit+'s every '+cycle : n+' '+unit+(n===1?'':'s')+(cycle?' per '+cycle:'');
+    schedules.push({n,unit,cycle,label});
+  }
+  return schedules;
 }
 function scheduleWarning(requirement,line) {
   const expected=serviceSchedule(requirement);
   if(!expected.length) return '';
   const offered=serviceSchedule(line);
-  const missing=expected.filter(a=>!offered.some(b=>a.unit===b.unit && a.n===b.n && (!a.cycle || a.cycle===b.cycle)));
+  const missing=expected.filter(a=>!offered.some(b=>a.unit===b.unit && (a.n===null ? b.n!==0 : a.n===b.n) && (!a.cycle || a.cycle===b.cycle)));
   if(!missing.length) return '';
   const found=offered.length ? 'Closest bid line mentions '+offered.map(b=>b.label).join(', ')+'.' :
-    'No clear visit or inspection count found in the closest bid line.';
+    'No clear visit or inspection schedule found in the closest bid line.';
   return 'Schedule to verify. RFP requests '+missing.map(a=>a.label).join(', ')+'. '+found;
 }
 // OCR can drop bullet marks. Carry scope only across a bounded run of
