@@ -1,4 +1,18 @@
 (() => {
+  // A copied post may include the sentence-ending period in the fragment.
+  // Keep the original query and never infer a campaign from punctuation.
+  const checker = document.getElementById('invoice-check');
+  if (checker) {
+    const recoverInvoiceLink = () => {
+      if (window.location.hash !== '#invoice-check.') return;
+      window.history.replaceState(window.history.state, '', '#invoice-check');
+      checker.focus({ preventScroll: true });
+      checker.scrollIntoView();
+    };
+    recoverInvoiceLink();
+    window.addEventListener('hashchange', recoverInvoiceLink);
+  }
+
   const incoming = new URLSearchParams(window.location.search);
   const source = incoming.get('utm_source');
   const organicChannels = ['facebook', 'instagram', 'linkedin', 'tiktok', 'youtube'];
@@ -13,6 +27,13 @@
   const variant = incoming.get('utm_content');
   const campaignVariants = ['contractor-invoice-check', 'property-manager-invoice-check'];
   if (campaignVariants.includes(variant)) tags.set('utm_content', variant);
+
+  // The contractor example is already first. Keep visual and tab order
+  // together for manager links without changing any invoice entries.
+  if (checker && variant === 'property-manager-invoice-check') {
+    const manager = checker.querySelector('#manager-sample');
+    if (manager) manager.parentElement.prepend(manager);
+  }
 
   for (const link of document.querySelectorAll('a[data-kore-campaign]')) {
     const target = new URL(link.href);
