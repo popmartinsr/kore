@@ -267,7 +267,7 @@ function setupSourceReview(card) {
     if(pending===wasPending) return;
     keep.hidden=!pending;
     notice.textContent=pending
-      ? 'Text changed. Refresh the document type, totals, items and RFP requirements or keep your current fields. Bid excerpts use the edited text.'
+      ? 'Text changed. Refresh the document type, service dates, totals, items and RFP requirements or keep your current fields. Bid excerpts use the edited text.'
       : '';
   }
   function accept() {
@@ -281,7 +281,7 @@ function setupSourceReview(card) {
   source.oninput=update;
   keep.onclick=accept;
   reread.onclick=()=>{
-    if (confirm('Rebuild the type, totals, line items and requirements from this text? This replaces any corrections in those fields.')) {
+    if (confirm('Rebuild the type, service dates, totals, line items and requirements from this text? This replaces any corrections in those fields.')) {
       fill(card);
       accept();
     }
@@ -297,6 +297,7 @@ function insert(name,source) {
   card.querySelector('.kind').onchange=()=>{toggle(card); refresh();};
   card.querySelector('.plus').onclick=()=>{row(card).focus();invalidate();};
   setupSourceReview(card);
+  setupPeriod(card);
   fill(card);
   card.querySelector('.remove').onclick=()=>{
     assessments.clear();
@@ -411,8 +412,37 @@ function row(card,name='',price='') {
   remove.onclick=()=>{line.remove();invalidate();card.querySelector('.plus').focus();};
   return item;
 }
+function setupPeriod(card) {
+  const box=document.createElement('div');
+  box.className='service-period';
+  card.querySelector('.prices').before(box);
+  add(box,'p','Optional · Check the service or billing period on each invoice to find matching charges on overlapping dates. Include both days. Imported slash dates use US month/day/year.').className='muted';
+  const grid=add(box,'div','');
+  grid.className='grid';
+  for(const side of ['start','end']) {
+    const field=add(add(grid,'label','Period '+side),'input','');
+    field.type='date';
+    field.className='period-'+side;
+  }
+}
+// Only suggest one explicitly labeled range. Never substitute issue or due dates.
+function suggestedPeriod(text) {
+  const ranges=text.split(/\r?\n/).map(line=>line.trim()).filter(line=>/^(?:service|billing)\s+period\b/i.test(line));
+  if(ranges.length!==1) return [];
+  const range=ranges[0].match(/^(?:service|billing)\s+period\s*:?\s*([\d/-]{8,10})\s*(?:to|through|[-–—])\s*([\d/-]{8,10})$/i);
+  if(!range) return [];
+  const dates=range.slice(1).map(value=>{
+    const us=value.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    const iso=us ? us[3]+'-'+us[1].padStart(2,'0')+'-'+us[2].padStart(2,'0') : value;
+    if(!/^[1-9]\d{3}-\d{2}-\d{2}$/.test(iso)) return '';
+    const date=new Date(iso+'T00:00:00Z');
+    return Number.isFinite(date.getTime()) && date.toISOString().startsWith(iso) ? iso : '';
+  });
+  return dates[0] && dates[1] && dates[0]<=dates[1] ? dates : [];
+}
 function toggle(card) {
   const rfp=card.querySelector('.kind').value==='RFP';
+  card.querySelector('.service-period').hidden=card.querySelector('.kind').value!=='Invoice';
   card.querySelector('.requirements').hidden=!rfp;
   const note=card.querySelector('.balance-warning');
   if(note) note.hidden=rfp;
@@ -432,6 +462,9 @@ function fill(card) {
     card.querySelector('details').after(warning);
   }
   card.querySelector('.kind').value=info.kind;
+  const [start='',end='']=suggestedPeriod(text);
+  card.querySelector('.period-start').value=start;
+  card.querySelector('.period-end').value=end;
   const total=card.querySelector('.total');
   total.value=info.total;
   card.querySelector('.balance-warning')?.remove();
@@ -485,6 +518,18 @@ function read(card,i,rfpMode) {
   if(total===null && (!rfpMode || get('.total'))) throw Error(title+' — check the full total. Use a value like 1250.00.');
   const items=new Map();
   const changeCharges=[];
+  let period;
+  if(kind==='Invoice') {
+    const start=card.querySelector('.period-start'),end=card.querySelector('.period-end');
+    if(start.value || end.value || start.validity.badInput || end.validity.badInput) {
+      const invalid=[start,end].find(input=>!input.validity.valid || input.value.length!==10);
+      if(invalid || start.value>end.value) {
+        (invalid||end).focus();
+        throw Error(title+' — enter both service dates in order or clear both to skip the overlap check.');
+      }
+      period={start:start.value,end:end.value,charges:new Map()};
+    }
+  }
   let sum=0;
   for(const line of card.querySelectorAll('.line')) {
     const [label,amount]=Array.from(line.querySelectorAll('input'),field=>field.value.trim());
@@ -497,11 +542,35 @@ function read(card,i,rfpMode) {
       if(ref && Number(ref[1])>0) changeCharges.push({number:Number(ref[1]),price});
     }
     const key=label.toLowerCase().replace(/\s+/g,' ');
+    if(period && price>0 && !changeOrderStatus(label) && !/^(?:(?:sales|local|state) )?tax(?:es)?\b/.test(key))
+      period.charges.set(price+':'+key,{label,price});
     const prior=items.get(key);
     items.set(key,{label,price:(prior?.price||0)+price,count:(prior?.count||0)+1});
     sum+=price;
   }
-  return {title,kind,total,items,sum,notes,changeCharges,source:get('.source')};
+  return {title,kind,total,items,sum,notes,changeCharges,period,source:get('.source')};
+}
+function reviewServiceOverlap(parent,docs) {
+  const dated=docs.filter(d=>d.period);
+  let box;
+  for(const [index,a] of dated.entries()) for(const b of dated.slice(index+1)) {
+    const start=a.period.start>b.period.start?a.period.start:b.period.start;
+    const end=a.period.end<b.period.end?a.period.end:b.period.end;
+    if(start>end) continue;
+    const matches=[...a.period.charges].filter(([key])=>b.period.charges.has(key));
+    if(!matches.length) continue;
+    if(!box) {
+      box=add(parent,'section','');
+      box.className='out service-overlap';
+      add(box,'h3','Check matching charges in overlapping periods');
+      add(box,'p','The item names and amounts match. Check the vendor, property and work tickets before deciding whether the same work was billed twice. Totals are unchanged.');
+    }
+    add(box,'h4',a.title+' and '+b.title);
+    add(box,'p','Shared dates · '+(start===end?start:start+' through '+end));
+    const list=add(box,'ul','');
+    for(const [,item] of matches) add(list,'li',item.label+' · '+money(item.price));
+  }
+  if(box) add(box,'p','Ask the vendor “Which visits or work orders support each charge during the shared dates?”');
 }
 function reviewRepeatedCharges(parent,docs) {
   const groups=new Map();
@@ -566,6 +635,7 @@ function summary(parent,d) {
   add(parent,'h3',d.title);
   if(d.kind!=='RFP') {
     add(parent,'strong',d.total===null?'No price entered':money(d.total));
+    if(d.period) add(parent,'p','Invoice coverage · '+d.period.start+' through '+d.period.end);
     if(d.items.size && d.total!==null && d.sum!==d.total)
       add(parent,'p','Check arithmetic. Entered lines total '+money(d.sum)+', a difference of '+delta(d.sum-d.total)+' from the stated total.').className='flag';
     if(!d.items.size) add(parent,'p','No itemized charges entered.');
@@ -807,7 +877,10 @@ el('compare').onclick=()=>{
     const base=rfpMode?docs.find(d=>d.kind==='RFP'):docs[el('base').selectedIndex];
     if(rfpMode && docs.filter(d=>d.kind==='RFP').length!==1) throw Error('Use one RFP at a time.');
     results.replaceChildren();
-    if(!rfpMode) reviewRepeatedCharges(results,docs);
+    if(!rfpMode) {
+      reviewRepeatedCharges(results,docs);
+      reviewServiceOverlap(results,docs);
+    }
     summary(results,base);
     if(rfpMode) add(results,'p','Suggested excerpts use shared words from the source text and notes. Check the entire bid for exceptions. Your assessments and questions appear in the printed report.').className='out';
     if(rfpMode) {
