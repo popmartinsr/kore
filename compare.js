@@ -484,18 +484,47 @@ function read(card,i,rfpMode) {
   const total=cents(get('.total'));
   if(total===null && (!rfpMode || get('.total'))) throw Error(title+' — check the full total. Use a value like 1250.00.');
   const items=new Map();
+  const changeCharges=[];
   let sum=0;
   for(const line of card.querySelectorAll('.line')) {
     const [label,amount]=Array.from(line.querySelectorAll('input'),field=>field.value.trim());
     if(!label && !amount) continue;
     const price=cents(amount);
     if(!label || price===null) throw Error(title+' — complete or remove the unfinished line item.');
+    // Match individual reviewed charges before identical labels are summed.
+    if(kind==='Invoice' && price>0) {
+      const ref=label.match(/^(?:(?:approved|pending|proposed|unapproved)\s+)?(?:change[\s‐‑–—-]*order|co)\s*(?:#|no\.?|number)\s*(\d{1,9})(?:\s*:?\s+(?:approved|pending|proposed|unapproved))?$/i);
+      if(ref && Number(ref[1])>0) changeCharges.push({number:Number(ref[1]),price});
+    }
     const key=label.toLowerCase().replace(/\s+/g,' ');
     const prior=items.get(key);
     items.set(key,{label,price:(prior?.price||0)+price,count:(prior?.count||0)+1});
     sum+=price;
   }
-  return {title,kind,total,items,sum,notes,source:get('.source')};
+  return {title,kind,total,items,sum,notes,changeCharges,source:get('.source')};
+}
+function reviewRepeatedCharges(parent,docs) {
+  const groups=new Map();
+  for(const doc of docs) {
+    for(const {number,price} of doc.changeCharges) {
+      const key=number+':'+price;
+      if(!groups.has(key)) groups.set(key,{number,price,invoices:new Set()});
+      groups.get(key).invoices.add(doc.title);
+    }
+  }
+  const repeated=[...groups.values()].filter(group=>group.invoices.size>1);
+  if(!repeated.length) return;
+  const box=add(parent,'section','');
+  box.className='out repeated-charges';
+  add(box,'h3','Check for repeated change orders');
+  add(box,'p','These invoice lines share an order number and amount. Check the vendor, project and billing periods before treating a match as a duplicate. Totals are unchanged.');
+  const list=add(box,'ul','');
+  for(const {number,price,invoices} of repeated) {
+    const row=add(list,'li','');
+    add(row,'strong','Change order #'+number+' · '+money(price));
+    add(row,'div',[...invoices].join(' · '));
+  }
+  add(box,'p','Ask the vendor “Is this a new charge, a progress installment or an amount carried forward? Which work and dates does it cover?”');
 }
 // Use only the reviewed line label. An approval on another line may
 // belong to a different order. Keep the quoted totals and deltas intact.
@@ -778,6 +807,7 @@ el('compare').onclick=()=>{
     const base=rfpMode?docs.find(d=>d.kind==='RFP'):docs[el('base').selectedIndex];
     if(rfpMode && docs.filter(d=>d.kind==='RFP').length!==1) throw Error('Use one RFP at a time.');
     results.replaceChildren();
+    if(!rfpMode) reviewRepeatedCharges(results,docs);
     summary(results,base);
     if(rfpMode) add(results,'p','Suggested excerpts use shared words from the source text and notes. Check the entire bid for exceptions. Your assessments and questions appear in the printed report.').className='out';
     if(rfpMode) {
