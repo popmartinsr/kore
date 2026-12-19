@@ -17,7 +17,7 @@
 <meta property="og:description" content="Try a free sample invoice check. See missing visit records, rate differences, and unapproved extras in seconds.">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="stylesheet" href="style.css?v=abe343b0e642">
-<script src="logic.js?v=b3c2098fafb2" defer></script><script src="campaign.js?v=6d98304888e0" defer></script><script src="app.js?v=ac0a0e10deaf" defer></script>
+<script src="logic.js?v=b3c2098fafb2" defer></script><script src="campaign.js?v=6d98304888e0" defer></script><script src="app.js?v=88fc4346da4d" defer></script>
 </head>
 <body>
 <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -62,8 +62,8 @@
 <label>Invoice reference (optional)<input name="reference" type="text" maxlength="80" autocomplete="off"></label>
 </div><div class="actions"><button>Check invoice</button><button type="button" class="secondary" id="clear-invoice">Clear invoice entries</button></div></fieldset></form><div id="result" class="out" hidden></div></section>
 <section><h2 id="commit-heading">Add a commitment</h2>
-<p id="commit-unavailable" class="muted">If the commitment form stays disabled, enable JavaScript or reload the page.</p>
-<form id="commit" tabindex="-1" aria-labelledby="commit-heading"><fieldset id="commit-controls" class="pilot-fields" disabled>
+<p id="commit-unavailable" class="muted">If the Add commitment button stays disabled, enable JavaScript or reload the page.</p>
+<form id="commit" tabindex="-1" aria-labelledby="commit-heading"><fieldset id="commit-controls" class="pilot-fields">
 <div class="grid">
 <label>Workflow<select name="role" id="role"><option>Entrepreneur</option><option>Business leader</option><option>Contractor</option><option>Property manager</option></select></label>
 <label>Commitment<input name="title" required maxlength="160" placeholder="Deliver a client milestone"></label>
@@ -71,6 +71,6 @@
 <label>Due date<input type="date" name="due" required></label>
 <label>Definition of done<textarea name="criteria" required maxlength="1600"></textarea></label>
 <label>Evidence note or link<textarea name="evidence" maxlength="2400"></textarea></label>
-</div><button>Add commitment</button></fieldset></form></section>
+</div><button type="submit" disabled>Add commitment</button></fieldset></form></section>
 <section><h2>Commitments</h2><p id="summary" aria-live="polite"></p><button id="jump-past-due" class="secondary" type="button" hidden>Go to earliest past-due commitment</button><div id="records"></div></section>
 </main></body></html>

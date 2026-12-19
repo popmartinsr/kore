@@ -386,7 +386,7 @@ invoiceForm.addEventListener('submit', event => {
 const sortedCommitments = [...records].sort((a,b) => a.due.localeCompare(b.due));
 commitmentList.replaceChildren(...sortedCommitments.map(createCommitmentCard));
 renderSummary();
-document.querySelector('#commit-controls').disabled = false;
+commitmentForm.querySelector('button[type=submit]').disabled = false;
 document.querySelector('#commit-unavailable').hidden = true;
 if (typeof checkInvoice === 'function') {
   document.querySelector('#invoice-controls').disabled = false;
