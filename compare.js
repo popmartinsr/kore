@@ -400,7 +400,11 @@ function fill(card) {
   card.querySelector('.total').value=info.total;
   card.querySelector('.rows').replaceChildren();
   if(info.items) for(const line of info.items.split('\n').slice(0,100)) row(card,...line.split(' | '));
-  const clauses=sentences(text).filter(s=>s.length>4 && !/^(rfp\b|request for proposals?\b|requirements:?$)/i.test(s));
+  // PDF extraction and OCR can put a heading and the first clause on one line.
+  // Drop only the heading, leaving the original source intact for review.
+  const clauses=sentences(text)
+    .map(s=>s.replace(/^(?:request\s+for\s+proposals?(?:\s*\(rfp\))?|rfp)(?:\s+requirements)?\s*(?:[:–—-]\s*|\.?$)/i,''))
+    .filter(s=>(s.length>4 || /[a-z]{2}/i.test(s)) && !/^requirements\s*[:.]?$/i.test(s));
   card.querySelector('.requirements textarea').value=clauses.slice(0,100).join('\n');
   if (clauses.length>100 || info.items.split('\n').length>100) {
     add(el('errors'),'p','Only the first 100 candidate lines were imported. Check the source and split long documents.');
