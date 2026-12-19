@@ -497,6 +497,42 @@ function read(card,i,rfpMode) {
   }
   return {title,kind,total,items,sum,notes,source:get('.source')};
 }
+// Use only the reviewed line label. An approval on another line may
+// belong to a different order. Keep the quoted totals and deltas intact.
+function changeOrderStatus(label) {
+  const name=label.toLowerCase().replace(/[‐‑–—-]/g,' ').replace(/\s+/g,' ').trim()
+    .replace(/\bco\s*#\s*(?=\d)/g,'change order #')
+    .replace(/\bno\.?\s*(?=\d)/g,'#');
+  if(!/\bchange ?orders?\b/.test(name)) return '';
+  if(/\b(?:unapproved|unauthori[sz]ed|not|no approval|never|rejected|declined|denied|void(?:ed)?|cancelled|canceled|disputed|revoked)\b/.test(name))
+    return 'Check for a restriction or denial';
+  if(/\b(?:proposed|proposal|pending|draft|awaiting|requested|request|estimate|optional|unsigned|conditional|subject to|tbd)\b/.test(name))
+    return 'Check pending or conditional wording';
+  // Only label straightforward status statements, never infer from a signature or number.
+  if(/^(?:approved change ?orders?(?:\s*#?\s*\d+)?|change ?orders?(?:\s*#?\s*\d+)?\s*:?\s+approved)$/.test(name))
+    return 'Labeled approved';
+  return 'Approval unclear';
+}
+function reviewChangeOrders(parent,items) {
+  const changes=[];
+  for(const item of items.values()) {
+    const status=changeOrderStatus(item.label);
+    if(status) changes.push({...item,status});
+  }
+  if(!changes.length) return;
+  const box=add(parent,'div','');
+  box.className='out change-orders';
+  add(box,'h4','Review change orders');
+  add(box,'p','Check each label against the written approval, scope and price. KORe has not verified authorization or changed the totals.');
+  const list=add(box,'ul','');
+  for(const {label,price,count,status} of changes) {
+    const li=add(list,'li',label+' · '+money(price)+(count>1?' ('+count+' lines)':'')+' · ');
+    const prompt=add(li,'span',status);
+    if(status!=='Labeled approved') prompt.className='flag';
+  }
+  if(changes.some(c=>c.status!=='Labeled approved'))
+    add(box,'p','Ask the vendor “Which changes are included in this total, and can you provide the written approval for each?”');
+}
 function summary(parent,d) {
   add(parent,'h3',d.title);
   if(d.kind!=='RFP') {
@@ -504,6 +540,7 @@ function summary(parent,d) {
     if(d.items.size && d.total!==null && d.sum!==d.total)
       add(parent,'p','Check arithmetic. Entered lines total '+money(d.sum)+', a difference of '+delta(d.sum-d.total)+' from the stated total.').className='flag';
     if(!d.items.size) add(parent,'p','No itemized charges entered.');
+    reviewChangeOrders(parent,d.items);
   }
   if(d.notes) add(parent,'p',d.notes);
 }
