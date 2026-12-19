@@ -157,9 +157,17 @@ function cents(value) {
 // Capture the sign with the amount, even when it touches the label. Keep
 // parenthesized counts such as "Filters (4)" out of the line items.
 const amountEnd=/^(.+?)(?:[\s|,:;]+|(?=[−-]?\$|\())((?:\(\s*(?:\$\s*)?|−\s*(?:\$\s*)?|\$\s*[-−]\s*|-?\$\s*|-?)(?:\d{1,3}(?:,\d{3}){1,2}|\d{1,9})(?:\.\d{1,2})?\s*\)?)$/;
+// Separate holdbacks and earlier draws from charges for
+// the work. Match whole labels so charges like "retention pond" survive.
+function isProgressSettlement(label) {
+  const name=label.replace(/^less\s*:?\s+/i,'')
+    .replace(/\(?\s*\d{1,3}(?:\.\d+)?\s*%\s*\)?/g,' ').trim().replace(/\s+/g,' ');
+  return /^(?:(?:total|current|prior|previous|accumulated|held|withheld)\s+)?(?:retainage|retention|holdback|hold back)(?:\s+(?:held|withheld|deducted|to date|amount|on work completed))?$/i.test(name)
+    || /^(?:(?:prior|previous|total|current|previously paid)\s+)?progress payments?(?:\s+(?:received|applied|paid|made|to date|due))?$/i.test(name);
+}
 function parse(text) {
   const items=[], totals=new Set(), due=new Set();
-  let settlement=false, itemCents=0;
+  let settlement=false, progress=false, itemCents=0;
   let unclearSign=false;
   const heading=text.match(/\b(request for proposals?|rfp|invoice|bid|quote|estimate|proposal|quotation)\b/i)?.[0].toLowerCase();
   const kind = !heading ? 'Other' : heading==='invoice' ? 'Invoice'
@@ -176,6 +184,11 @@ function parse(text) {
     if (match[2].startsWith('(') && !/[$.]/.test(match[2])) continue;
     const label=match[1].trim().replace(/\s+\d+\s+(?:x\s*)?\$?\d+(?:\.\d{2})?$/i,''), value=cents(match[2]);
     if (!/[a-z]/i.test(label)) continue;
+    if(isProgressSettlement(label)) {
+      progress=true;
+      settlement=true;
+      continue;
+    }
     // Keep settlement entries separate from the price of the work.
     if (/^(?:less:?\s+)?(?:(?:prior|previous|previously|down|partial|total|amount|advance|customer)\s+){0,2}(?:paid|payments?|deposits?)(?:\s+(?:received|applied|made|paid|to date|on account|in full|amount|(?:and|&)\s+credits))?$/i.test(label)
         || /^(?:(?:previous|prior|remaining|outstanding|unpaid|opening|total|current|new)\s+)?balance(?:\s+(?:due|forward|remaining|owed|outstanding))?$/i.test(label)
@@ -201,8 +214,11 @@ function parse(text) {
   const [payable]=due;
   // Use a lone due amount only when the itemized charges corroborate it.
   if(!totals.size && due.size===1 && !settlement && items.length && cents(payable)===itemCents) total=payable;
+  // A generic Total may already be net of retainage. Never add it back
+  // automatically or compare a draw against the entire project.
+  if(progress && (!items.length || cents(total)!==itemCents)) total='';
   const reviewBalance=settlement || due.size>1 || (due.size===1 && payable!==total);
-  return {kind,unclearSign,reviewBalance,total,items:items.join('\n')};
+  return {kind,unclearSign,reviewBalance,progress,total,items:items.join('\n')};
 }
 const assessments=new Map();
 function invalidate() {
@@ -424,7 +440,9 @@ function fill(card) {
     const note=document.createElement('p');
     note.id=card.id+'-balance';
     note.className='flag balance-warning';
-    note.textContent='Check the original for the full price before payments. Enter that price in Full total. A remaining balance may be lower.';
+    note.textContent=info.progress
+      ? 'Retainage or a progress payment was left out of the charges. Check the original and enter the price before these deductions in Full total. Compare the same scope and billing period.'
+      : 'Check the original for the full price before payments. Enter that price in Full total. A remaining balance may be lower.';
     card.querySelector('.grid').before(note);
     total.setAttribute('aria-describedby',note.id);
   }
