@@ -158,7 +158,8 @@ function cents(value) {
 // parenthesized counts such as "Filters (4)" out of the line items.
 const amountEnd=/^(.+?)(?:[\s|,:;]+|(?=[−-]?\$|\())((?:\(\s*(?:\$\s*)?|−\s*(?:\$\s*)?|\$\s*[-−]\s*|-?\$\s*|-?)(?:\d{1,3}(?:,\d{3}){1,2}|\d{1,9})(?:\.\d{1,2})?\s*\)?)$/;
 function parse(text) {
-  const items=[], totals=new Set();
+  const items=[], totals=new Set(), due=new Set();
+  let settlement=false, itemCents=0;
   let unclearSign=false;
   const heading=text.match(/\b(request for proposals?|rfp|invoice|bid|quote|estimate|proposal|quotation)\b/i)?.[0].toLowerCase();
   const kind = !heading ? 'Other' : heading==='invoice' ? 'Invoice'
@@ -175,17 +176,33 @@ function parse(text) {
     if (match[2].startsWith('(') && !/[$.]/.test(match[2])) continue;
     const label=match[1].trim().replace(/\s+\d+\s+(?:x\s*)?\$?\d+(?:\.\d{2})?$/i,''), value=cents(match[2]);
     if (!/[a-z]/i.test(label)) continue;
+    // Keep settlement entries separate from the price of the work.
+    if (/^(?:less:?\s+)?(?:(?:prior|previous|previously|down|partial|total|amount|advance|customer)\s+){0,2}(?:paid|payments?|deposits?)(?:\s+(?:received|applied|made|paid|to date|on account|in full|amount|(?:and|&)\s+credits))?$/i.test(label)
+        || /^(?:(?:previous|prior|remaining|outstanding|unpaid|opening|total|current|new)\s+)?balance(?:\s+(?:due|forward|remaining|owed|outstanding))?$/i.test(label)
+        || /^(?:amount due|remaining amount due|amount outstanding)$/i.test(label)) {
+      settlement=true;
+      continue;
+    }
     // A separated dash may be punctuation. Leave the sign to the reviewer.
     if (value===null || /[-−–—(]$/.test(label)) {
       unclearSign=true;
       continue;
     }
     const number=(value/100).toFixed(2);
-    if (/^(?:(?:grand|invoice|quote|bid|estimate|proposal|contract|project)\s+)?total(?:\s+(?:amount|due|price|cost|usd))?$/i.test(label)) totals.add(number);
+    if (/^(?:(?:grand|invoice|quote|bid|estimate|proposal|contract|project)\s+)?total(?:\s+amount)?\s+due$/i.test(label)) due.add(number);
+    else if (/^(?:(?:grand|invoice|quote|bid|estimate|proposal|contract|project)\s+)?total(?:\s+(?:amount|price|cost|usd))?$/i.test(label)) totals.add(number);
     else if (!/^(?:sub\s*total|balance|amount due|payment|paid|deposit|invoice|quote|estimate|bid|date|page|phone|order|po|account|customer|tax id|reference)\b/i.test(label)
-        && /[$.]|[,|;]/.test(line)) items.push(label.replaceAll('|',' ')+' | '+number);
+        && /[$.]|[,|;]/.test(line)) {
+      items.push(label.replaceAll('|',' ')+' | '+number);
+      itemCents+=value;
+    }
   }
-  return {kind,unclearSign,total:totals.size===1 ? [...totals][0]:'',items:items.join('\n')};
+  let total=totals.size===1 ? [...totals][0]:'';
+  const [payable]=due;
+  // Use a lone due amount only when the itemized charges corroborate it.
+  if(!totals.size && due.size===1 && !settlement && items.length && cents(payable)===itemCents) total=payable;
+  const reviewBalance=settlement || due.size>1 || (due.size===1 && payable!==total);
+  return {kind,unclearSign,reviewBalance,total,items:items.join('\n')};
 }
 const assessments=new Map();
 function invalidate() {
@@ -381,6 +398,8 @@ function row(card,name='',price='') {
 function toggle(card) {
   const rfp=card.querySelector('.kind').value==='RFP';
   card.querySelector('.requirements').hidden=!rfp;
+  const note=card.querySelector('.balance-warning');
+  if(note) note.hidden=rfp;
   card.querySelector('.price').hidden=card.querySelector('.prices').hidden=rfp;
 }
 function sentences(text) {
@@ -397,7 +416,18 @@ function fill(card) {
     card.querySelector('details').after(warning);
   }
   card.querySelector('.kind').value=info.kind;
-  card.querySelector('.total').value=info.total;
+  const total=card.querySelector('.total');
+  total.value=info.total;
+  card.querySelector('.balance-warning')?.remove();
+  total.removeAttribute('aria-describedby');
+  if(info.reviewBalance) {
+    const note=document.createElement('p');
+    note.id=card.id+'-balance';
+    note.className='flag balance-warning';
+    note.textContent='Check the original for the full price before payments. Enter that price in Full total. A remaining balance may be lower.';
+    card.querySelector('.grid').before(note);
+    total.setAttribute('aria-describedby',note.id);
+  }
   card.querySelector('.rows').replaceChildren();
   if(info.items) for(const line of info.items.split('\n').slice(0,100)) row(card,...line.split(' | '));
   // PDF extraction and OCR can put a heading and the first clause on one line.
