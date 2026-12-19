@@ -191,6 +191,50 @@ function refresh() {
   el('sample').disabled=!!list.length;
   el('manual').disabled=list.length>=5;
 }
+// Keep the accepted text in memory only, scoped to its document card.
+const reviewedSources=new WeakMap();
+function sourceChanged(card) {
+  return card.querySelector('.source').value!==reviewedSources.get(card);
+}
+function setupSourceReview(card) {
+  const source=card.querySelector('.source');
+  const reread=card.querySelector('.reread');
+  const notice=document.createElement('p');
+  notice.id=card.id+'-source-status';
+  notice.className='flag';
+  notice.setAttribute('role','status');
+  reread.before(notice);
+  const keep=add(card.querySelector('details'),'button','Keep current fields');
+  keep.className='secondary keep-fields';
+  keep.type='button';
+  for(const control of [source,reread,keep]) control.setAttribute('aria-describedby',notice.id);
+
+  function update() {
+    const pending=sourceChanged(card);
+    const wasPending=!keep.hidden;
+    if(pending===wasPending) return;
+    keep.hidden=!pending;
+    notice.textContent=pending
+      ? 'Text changed. Refresh the document type, totals, items and RFP requirements or keep your current fields. Bid excerpts use the edited text.'
+      : '';
+  }
+  function accept() {
+    reviewedSources.set(card,source.value);
+    update();
+    refresh();
+    card.querySelector('.kind').focus();
+  }
+  reviewedSources.set(card,source.value);
+  keep.hidden=true;
+  source.oninput=update;
+  keep.onclick=accept;
+  reread.onclick=()=>{
+    if (confirm('Rebuild the type, totals, line items and requirements from this text? This replaces any corrections in those fields.')) {
+      fill(card);
+      accept();
+    }
+  };
+}
 let sequence=0;
 function insert(name,source) {
   const card=el('card').content.firstElementChild.cloneNode(true);
@@ -200,12 +244,7 @@ function insert(name,source) {
   card.querySelector('details').open=!source;
   card.querySelector('.kind').onchange=()=>{toggle(card); refresh();};
   card.querySelector('.plus').onclick=()=>{row(card).focus();invalidate();};
-  card.querySelector('.reread').onclick=()=>{
-    if (confirm('Rebuild the type, totals, line items and requirements from this text? This replaces any corrections in those fields.')) {
-      fill(card);
-      refresh();
-    }
-  };
+  setupSourceReview(card);
   fill(card);
   card.querySelector('.remove').onclick=()=>{
     assessments.clear();
@@ -599,6 +638,13 @@ el('compare').onclick=()=>{
   el('warning').textContent='';
   try {
     if(list.length<2) throw Error('Add at least two documents above.');
+    const pending=list.find(sourceChanged);
+    if(pending) {
+      invalidate();
+      pending.querySelector('details').open=true;
+      pending.querySelector('.reread').focus();
+      throw Error('Document '+(list.indexOf(pending)+1)+' has edited text. Refresh or keep its fields, then review again.');
+    }
     if(!el('verified').checked) throw Error('Review the details and check the confirmation box first.');
     const rfpMode=el('baseline').hidden;
     const docs=list.map((c,i)=>({...read(c,i,rfpMode),id:c.id}));
