@@ -729,6 +729,16 @@ function plainScopeItem(item) {
   if (item.length>100 || item.split(/\s+/).length>10 || /[$:=!?]|[.!?]\s|\d+\.\d{2}\b/.test(item)) return false;
   return !/\b(?:includes?|included|including|provides?|provided|covers?|covered|shall|will|must|is|are|we|our|pricing|subtotal|total|payment|approved|accepted|quoted|proposal|contract|terms|conditions|inclusions?|summar(?:y|ies)|schedule of|scope of work)\b/i.test(item);
 }
+// Owner-supplied work can still include installation. Ask who pays for
+// each part instead of treating a shared term as a compliance decision.
+const ownerHeading=/^(?:by (?:the )?owner|owner[\s‐‑–-]+(?:furnished|supplied|provided|installed)(?: items| materials| equipment)?)\s*[:–—-]?$/i;
+function ownerScope(line) {
+  if (ownerHeading.test(line.split('\n',1)[0])) return true;
+  if (/\bowner[\s‐‑–-]+(?:furnished|supplied|provided|installed)\b/i.test(line)) return true;
+  if (/\bowner\s+(?:shall|will|must|to)\s+(?:furnish|supply|provide|install|pay for)\b/i.test(line)) return true;
+  const scope=line.replace(/\b(?:approved|reviewed|accepted|authorized|inspected|requested|selected|signed|verified)\s+by\s+(?:the\s+)?owner\b/gi,'');
+  return /\bby\s+(?:the\s+)?owner(?=\s*(?:$|[.,;:()–—-]))/i.test(scope);
+}
 function bidLines(text) {
   const result=[];
   let heading='', started=false, plainCount=0;
@@ -749,7 +759,7 @@ function bidLines(text) {
   rows=rows.filter(row=>row!==null);
   for (const [index,line] of rows.entries()) {
     const item=line.replace(bullet,'');
-    if (/^(?:(?:scope|bid|work|specific|general)\s+)?(?:exclusions?|excluded (?:work|items|services|scope)|not included|by others)\s*[:–—-]?$/i.test(item)) {
+    if (ownerHeading.test(item) || /^(?:(?:scope|bid|work|specific|general)\s+)?(?:exclusions?|excluded (?:work|items|services|scope)|not included|by others)\s*[:–—-]?$/i.test(item)) {
       heading=item;
       plainCount=0;
       started=false;
@@ -796,11 +806,13 @@ function evidence(requirement,lines) {
   const exceptions=new Set();
   for (const hit of hits.slice(3)) {
     if (hit.score<Math.min(2,keys.size) || closest.includes(hit.line)) continue;
-    if (hit.underHeading || exclusion.test(hit.line)) exceptions.add(hit.line);
+    if (hit.underHeading || exclusion.test(hit.line) || ownerScope(hit.line)) exceptions.add(hit.line);
   }
   const extra=[...exceptions].slice(0,2);
   const displayed=extra.length ? quote+'\n\nOther possible exceptions\n'+extra.join('\n') : quote;
   const flags=[];
+  const owner=[...closest,...extra].find(ownerScope);
+  if(owner) flags.push('Possible owner responsibility. Confirm who supplies the item or performs the work and who pays for it.');
   if(headingMatch || extra.length || exclusion.test(quote) || /\b(?:no|not|optional|except|unless|additional|extra|tbd|allowance|subject to)\b/i.test(quote)) flags.push('Possible exclusion or condition. Confirm what the price covers.');
   if(exceptions.size>extra.length) flags.push('More possible exceptions found. Review the full bid.');
   const schedule=scheduleWarning(requirement,hits[0].line);
@@ -810,7 +822,7 @@ function evidence(requirement,lines) {
   const numbers=s=>s.replaceAll(',','').match(/\d+(?:\.\d+)?/g)||[];
   if(numbers(requirement).some(n=>!numbers(quote).includes(n))) flags.push('Number differs or is missing. Confirm quantity, term and units.');
   if(hits[0].score<keys.size) flags.push('Partial wording match. Check the remaining details.');
-  return [displayed,flags.join(' ')||'Check context, units and terms before marking covered.',headingMatch?.line || extra[0],schedule];
+  return [displayed,flags.join(' ')||'Check context, units and terms before marking covered.',owner || headingMatch?.line || extra[0],schedule];
 }
 function reviewBid(parent,base,d) {
   const area=add(parent,'article','');
@@ -837,7 +849,9 @@ function reviewBid(parent,base,d) {
     ask.className='secondary';
     ask.onclick=()=>{
       const question=exception && exception.length<=250
-        ? 'For “'+req+'” your bid also states “'+exception+'” Please clarify what is included and quote any additional cost.'
+        ? 'For “'+req+'” your bid also states “'+exception+'” '+(ownerScope(exception)
+          ? 'What must the owner supply, do or pay for? What does your price include, and what would you charge to cover the remaining scope?'
+          : 'Please clarify what is included and quote any additional cost.')
         : schedule ? 'Regarding “'+req+'” — '+schedule+' How many visits or inspections does your price include, how often do they occur, and what would it cost to meet the requested schedule?'
         : 'For “'+req+'” please identify the bid section, confirm what is included in your price, and list any exceptions or additional costs.';
       if(!note.value.includes(question)) note.value+=(note.value?'\n':'')+question;
