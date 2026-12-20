@@ -258,19 +258,37 @@ function invalidate() {
   el('warning').textContent='';
   el('verified').checked=false;
 }
+// Only a reviewer's explicit selection should outlive a change in the file mix.
+let chosenBaseId='';
+const baseHint=document.createElement('p');
+baseHint.id='base-hint';
+baseHint.className='muted';
+baseHint.hidden=true;
+el('baseline').after(baseHint);
+el('base').setAttribute('aria-describedby',baseHint.id);
 function refresh() {
   invalidate();
-  const list=cards(), base=el('base'), previous=base.value;
+  const list=cards(), base=el('base');
+  const kinds=list.map(card=>card.querySelector('.kind').value);
+  const bidIndex=kinds.indexOf('Bid');
+  const oneBid=list.length>1 && bidIndex>=0 &&
+    kinds.every((kind,i)=>i===bidIndex || kind==='Invoice');
+  if (!list.some(card=>card.id===chosenBaseId)) chosenBaseId='';
   practice.hidden=!list.some(card=>examples.has(card));
   base.replaceChildren();
   list.forEach((card,i)=>{
     const name=(i+1)+'. '+(card.querySelector('.name').value.trim() || 'Untitled');
     card.querySelector('h3').textContent=name;
-    base.add(new Option(name,card.id));
+    base.add(new Option(name+' ('+kinds[i]+')',card.id));
   });
-  if (list.some(card=>card.id===previous)) base.value=previous;
+  if (chosenBaseId) base.value=chosenBaseId;
+  else if (oneBid) base.selectedIndex=bidIndex;
   el('review').hidden=!list.length;
-  el('baseline').hidden=list.some(c=>c.querySelector('.kind').value==='RFP');
+  el('baseline').hidden=kinds.includes('RFP');
+  baseHint.hidden=el('baseline').hidden || list.length<2;
+  baseHint.textContent=oneBid && base.selectedIndex===bidIndex
+    ? 'Each invoice is compared separately with this bid. A plus sign means the invoice is higher.'
+    : 'Select the reference document. A plus sign means the other document costs more than this one.';
   el('demo').disabled=!!list.length;
   el('sample').disabled=!!list.length;
   el('manual').disabled=list.length>=5;
@@ -345,7 +363,10 @@ function insert(name,source) {
   return card;
 }
 el('cards').oninput=refresh;
-el('base').onchange=invalidate;
+el('base').onchange=()=>{
+  chosenBaseId=el('base').value;
+  refresh();
+};
 el('manual').onclick=()=>{
   if (sampleCards().length) {
     if (!confirmSwitch()) return;
