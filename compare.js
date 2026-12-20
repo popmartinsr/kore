@@ -312,7 +312,14 @@ function refresh() {
     kinds.every((kind,i)=>i===bidIndex || kind==='Invoice');
   if (!list.some(card=>card.id===chosenBaseId)) chosenBaseId='';
   practice.hidden=!list.some(card=>examples.has(card));
+  const needsChoice=list.length>1 && kinds.includes('Other') && !kinds.includes('RFP');
+  base.required=needsChoice;
   base.replaceChildren();
+  if (needsChoice) {
+    const prompt=new Option('Choose a reference document','',false,true);
+    prompt.disabled=true;
+    base.add(prompt);
+  }
   list.forEach((card,i)=>{
     const name=(i+1)+'. '+(card.querySelector('.name').value.trim() || 'Untitled');
     card.querySelector('h3').textContent=name;
@@ -323,7 +330,9 @@ function refresh() {
   el('review').hidden=!list.length;
   el('baseline').hidden=kinds.includes('RFP');
   baseHint.hidden=el('baseline').hidden || list.length<2;
-  baseHint.textContent=oneBid && base.selectedIndex===bidIndex
+  baseHint.textContent=needsChoice && !base.value
+    ? 'A document is marked Other. Choose the original bid or another reference to compare prices.'
+    : oneBid && base.selectedIndex===bidIndex
     ? 'Each invoice is compared separately with this bid. A plus sign means the invoice is higher.'
     : 'Select the reference document. A plus sign means the other document costs more than this one.';
   el('demo').disabled=!!list.length;
@@ -1017,10 +1026,15 @@ el('compare').onclick=()=>{
       pending.querySelector('.reread').focus();
       throw Error('Document '+(list.indexOf(pending)+1)+' has edited text. Refresh or keep its fields, then review again.');
     }
+    const reference=el('base');
+    if(reference.required && !reference.value) {
+      reference.focus();
+      throw Error('Choose a reference document under Compare against before reviewing the totals.');
+    }
     if(!el('verified').checked) throw Error('Review the details and check the confirmation box first.');
     const rfpMode=el('baseline').hidden;
     const docs=list.map((c,i)=>({...read(c,i,rfpMode),id:c.id}));
-    const base=rfpMode?docs.find(d=>d.kind==='RFP'):docs[el('base').selectedIndex];
+    const base=rfpMode?docs.find(d=>d.kind==='RFP'):docs.find(d=>d.id===reference.value);
     if(rfpMode && docs.filter(d=>d.kind==='RFP').length!==1) throw Error('Use one RFP at a time.');
     results.replaceChildren();
     if(!rfpMode) {
