@@ -739,6 +739,17 @@ function ownerScope(line) {
   const scope=line.replace(/\b(?:approved|reviewed|accepted|authorized|inspected|requested|selected|signed|verified)\s+by\s+(?:the\s+)?owner\b/gi,'');
   return /\bby\s+(?:the\s+)?owner(?=\s*(?:$|[.,;:()–—-]))/i.test(scope);
 }
+const limitedHeading=/^(?:labou?r|install(?:ation)?|materials?|supply|equipment|furnish)[\s‐‑–-]+only\s*[:–—-]?$/i;
+function limitedScope(line) {
+  // "Labor and materials only" and "install only after approval" do
+  // not establish a split between supply and installation.
+  for (const match of line.matchAll(/\b(?:labou?r|install(?:ation)?|materials?|supply|equipment|furnish)[\s‐‑–-]+only\b/gi)) {
+    if (/(?:\b(?:and|or|plus|not)|[&+/])\s*$/i.test(line.slice(0,match.index))) continue;
+    if (/^\s+(?:after|before|when|if|upon|once|during|where|as|by|on|with|warranty)\b/i.test(line.slice(match.index+match[0].length))) continue;
+    return true;
+  }
+  return false;
+}
 function bidLines(text) {
   const result=[];
   let heading='', started=false, plainCount=0;
@@ -759,7 +770,7 @@ function bidLines(text) {
   rows=rows.filter(row=>row!==null);
   for (const [index,line] of rows.entries()) {
     const item=line.replace(bullet,'');
-    if (ownerHeading.test(item) || /^(?:(?:scope|bid|work|specific|general)\s+)?(?:exclusions?|excluded (?:work|items|services|scope)|not included|by others)\s*[:–—-]?$/i.test(item)) {
+    if (ownerHeading.test(item) || limitedHeading.test(item) || /^(?:(?:scope|bid|work|specific|general)\s+)?(?:exclusions?|excluded (?:work|items|services|scope)|not included|by others)\s*[:–—-]?$/i.test(item)) {
       heading=item;
       plainCount=0;
       started=false;
@@ -791,9 +802,12 @@ function bidLines(text) {
 }
 function evidence(requirement,lines) {
   const keys=words(requirement);
-  const hits=lines.map(({line,terms,underHeading})=>{
+  // A shared verb such as "supply" alone cannot tie a limitation to an item.
+  const items=[...keys].filter(w=>!/^(?:labou?r|install(?:ation)?|material|supply|equipment|furnish|only|work|price|cost)$/.test(w));
+  const hits=lines.map(({line,terms,underHeading,limited})=>{
     const score=[...keys].filter(w=>terms.has(w)).length;
-    return {line,score,underHeading};
+    if(limited && items.length && !items.some(w=>terms.has(w))) return {score:0};
+    return {line,score,underHeading,limited};
   }).filter(hit=>hit.score>0).sort((a,b)=>b.score-a.score);
   if(!hits.length) return ['No matching wording found. Check the complete bid.', 'Ask the bidder to identify where this requirement is covered.'];
   const top=hits.slice(0,3);
@@ -806,12 +820,14 @@ function evidence(requirement,lines) {
   const exceptions=new Set();
   for (const hit of hits.slice(3)) {
     if (hit.score<Math.min(2,keys.size) || closest.includes(hit.line)) continue;
-    if (hit.underHeading || exclusion.test(hit.line) || ownerScope(hit.line)) exceptions.add(hit.line);
+    if (hit.limited || hit.underHeading || exclusion.test(hit.line) || ownerScope(hit.line)) exceptions.add(hit.line);
   }
   const extra=[...exceptions].slice(0,2);
   const displayed=extra.length ? quote+'\n\nOther possible exceptions\n'+extra.join('\n') : quote;
   const flags=[];
   const owner=[...closest,...extra].find(ownerScope);
+  const limit=items.length ? hits.find(hit=>hit.limited && (closest.includes(hit.line) || extra.includes(hit.line)))?.line : undefined;
+  if(limit) flags.push('Possible partial scope. Check whether the price covers both materials and installation.');
   if(owner) flags.push('Possible owner responsibility. Confirm who supplies the item or performs the work and who pays for it.');
   if(headingMatch || extra.length || exclusion.test(quote) || /\b(?:no|not|optional|except|unless|additional|extra|tbd|allowance|subject to)\b/i.test(quote)) flags.push('Possible exclusion or condition. Confirm what the price covers.');
   if(exceptions.size>extra.length) flags.push('More possible exceptions found. Review the full bid.');
@@ -822,7 +838,7 @@ function evidence(requirement,lines) {
   const numbers=s=>s.replaceAll(',','').match(/\d+(?:\.\d+)?/g)||[];
   if(numbers(requirement).some(n=>!numbers(quote).includes(n))) flags.push('Number differs or is missing. Confirm quantity, term and units.');
   if(hits[0].score<keys.size) flags.push('Partial wording match. Check the remaining details.');
-  return [displayed,flags.join(' ')||'Check context, units and terms before marking covered.',owner || headingMatch?.line || extra[0],schedule];
+  return [displayed,flags.join(' ')||'Check context, units and terms before marking covered.',owner || limit || headingMatch?.line || extra[0],schedule,limit];
 }
 function reviewBid(parent,base,d) {
   const area=add(parent,'article','');
@@ -835,11 +851,12 @@ function reviewBid(parent,base,d) {
     count.textContent=states.map(s=>s+' '+values.filter(v=>v===s).length).join(' · ');
   }
   const indexed=bidLines(d.source).concat(bidLines(d.notes));
+  for(const hit of indexed) hit.limited=limitedScope(hit.line);
   base.clauses.forEach((req,i)=>{
     const panel=add(area,'div','');
     panel.className='clause';
     add(panel,'strong',(i+1)+'. '+req);
-    const [quote,flag,exception,schedule]=evidence(req,indexed);
+    const [quote,flag,exception,schedule,limit]=evidence(req,indexed);
     add(panel,'p',quote);
     add(panel,'p',flag).className='flag';
     const decision=add(add(panel,'label','Your assessment'),'select','');
@@ -854,7 +871,8 @@ function reviewBid(parent,base,d) {
           : 'Please clarify what is included and quote any additional cost.')
         : schedule ? 'Regarding “'+req+'” — '+schedule+' How many visits or inspections does your price include, how often do they occur, and what would it cost to meet the requested schedule?'
         : 'For “'+req+'” please identify the bid section, confirm what is included in your price, and list any exceptions or additional costs.';
-      if(!note.value.includes(question)) note.value+=(note.value?'\n':'')+question;
+      const draft=limit ? question+' Please separate materials and installation costs, identify who provides each, and quote any missing work.' : question;
+      if(!note.value.includes(draft)) note.value+=(note.value?'\n':'')+draft;
       if(decision.value==='Needs review') decision.value='Clarify';
       note.oninput();
       note.focus();
