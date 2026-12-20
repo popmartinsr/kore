@@ -166,6 +166,18 @@ function isProgressSettlement(label) {
     || /^(?:(?:prior|previous|total|current|previously paid)\s+)?progress payments?(?:\s+(?:received|applied|paid|made|to date|due))?$/i.test(name);
 }
 const documentId=/^[a-z]{1,8}[-\u2010\u2011\u2013]\d{1,12}(?:-[a-z0-9]{1,8})?$/i;
+function isDocumentId(label,value) {
+  if (documentId.test(value)) return true;
+  // Compact IDs must agree with the heading. Keep NET30, ISO9001 and RFP Q1 for review.
+  const compact=value.match(/^([a-z]{1,8})\d{1,12}(?:-[a-z0-9]{1,8})?$/i);
+  if (!compact) return false;
+  const prefix=compact[1].toLowerCase();
+  if (/^(?:rfp|request)/i.test(label)) return ['r','rfp'].includes(prefix);
+  if (/^invoice$/i.test(label)) return ['inv','invoice'].includes(prefix);
+  if (/^bid$/i.test(label)) return ['b','bid'].includes(prefix);
+  if (/^quot/i.test(label)) return ['q','qt','quote'].includes(prefix);
+  return /^estimate$/i.test(label) ? prefix==='est' : prefix==='prop';
+}
 function documentKind(text) {
   // A reference can precede the actual title, even on the same OCR line.
   // After a reference, require a heading rather than a mention in the body.
@@ -184,7 +196,7 @@ function documentKind(text) {
       const titleEnd=/^[ \t]*(?:$|[\r\n:–—-]|\(rfp\)|\d)/i.test(after);
       // Accept an unmarked ID only when it finishes a heading, e.g. INVOICE INV-101.
       const headingId=lineStart && after.match(/^[ \t]+(\S{1,30})[ \t]*(?:$|[\r\n])/);
-      const hasId=headingId && documentId.test(headingId[1]);
+      const hasId=headingId && isDocumentId(match[0],headingId[1]);
       if (!numbered && !(lineStart && (titleEnd || hasId))) continue;
     }
     if (/^invoice$/i.test(match[0])) return 'Invoice';
@@ -580,12 +592,12 @@ function fill(card) {
   // Ignore leading ID metadata only if it ends in a standalone numbered RFP title.
   let first=0;
   while (first<lines.length) {
-    const ref=lines[first].match(/^(?:quote|proposal|bid|invoice|estimate|quotation|rfp)\s+ref(?:erence)?\s*:\s*(\S+)$/i);
-    if (!ref || !documentId.test(ref[1])) break;
+    const ref=lines[first].match(/^(quote|proposal|bid|invoice|estimate|quotation|rfp)\s+ref(?:erence)?\s*:\s*(\S+)$/i);
+    if (!ref || !isDocumentId(ref[1],ref[2])) break;
     first++;
   }
   const title=lines[first]?.match(/^(?:rfp|request\s+for\s+proposals?)\s+(\S+)$/i);
-  const clauses=lines.slice(title && documentId.test(title[1]) ? first+1 : 0)
+  const clauses=lines.slice(title && isDocumentId('rfp',title[1]) ? first+1 : 0)
     .map(s=>s.replace(/^(?:request\s+for\s+proposals?(?:\s*\(rfp\))?|rfp)(?:\s+requirements)?\s*(?:[:–—-]\s*|\.?$)/i,''))
     .filter(s=>(s.length>4 || /[a-z]{2}/i.test(s)) && !/^requirements\s*[:.]?$/i.test(s));
   card.querySelector('.requirements textarea').value=clauses.slice(0,100).join('\n');
