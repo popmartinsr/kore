@@ -221,6 +221,37 @@ function parse(text) {
   return {kind,unclearSign,reviewBalance,progress,total,items:items.join('\n')};
 }
 const assessments=new Map();
+// Track the actual example cards even if someone edits their names or totals.
+const examples=new WeakSet();
+const sampleCards=()=>cards().filter(card=>examples.has(card));
+const practice=document.createElement('div');
+practice.hidden=true;
+el('cards').before(practice);
+const hint=add(practice,'p','');
+hint.tabIndex=-1;
+const startOwn=add(practice,'button','Start your own comparison');
+startOwn.className='secondary';
+function guideSample(message) {
+  cards().forEach(card=>examples.add(card));
+  hint.textContent=message+' Review the examples, tick the confirmation box and choose Compare documents.';
+  practice.hidden=false;
+  hint.focus();
+}
+function confirmSwitch() {
+  return confirm('Replace the sample documents and discard your sample edits and questions? Cancel to keep reviewing the examples.');
+}
+function discardExamples() {
+  for(const card of sampleCards()) card.remove();
+  assessments.clear();
+  refresh();
+}
+startOwn.onclick=()=>{
+  if (!confirmSwitch()) return;
+  discardExamples();
+  el('errors').textContent='';
+  say('Samples cleared. Add your documents to start a new comparison.');
+  el('files').focus();
+};
 function invalidate() {
   el('report').hidden=true;
   el('results').replaceChildren();
@@ -230,6 +261,7 @@ function invalidate() {
 function refresh() {
   invalidate();
   const list=cards(), base=el('base'), previous=base.value;
+  practice.hidden=!list.some(card=>examples.has(card));
   base.replaceChildren();
   list.forEach((card,i)=>{
     const name=(i+1)+'. '+(card.querySelector('.name').value.trim() || 'Untitled');
@@ -314,12 +346,20 @@ function insert(name,source) {
 }
 el('cards').oninput=refresh;
 el('base').onchange=invalidate;
-el('manual').onclick=()=>insert('','').querySelector('.name').focus();
+el('manual').onclick=()=>{
+  if (sampleCards().length) {
+    if (!confirmSwitch()) return;
+    discardExamples();
+    el('errors').textContent='';
+    say('Samples cleared. Enter your first document.');
+  }
+  insert('','').querySelector('.name').focus();
+};
 el('sample').onclick=()=>{
   insert('Sample bid','BID\nLabor $350.00\nParts $125.00\nTotal $475.00');
   insert('Sample invoice','INVOICE\nLabor $400.00\nParts $125.00\nDelivery $25.00\nTotal $550.00');
   say('Two samples added. Check the numbers below.');
-  cards()[0].querySelector('.name').focus();
+  guideSample('Practice with the original $475 bid and $550 invoice. Which two charges explain the $75 difference?');
 };
 el('clear').onclick=()=>{
   if (!confirm('Clear all documents and results from this page?')) return;
@@ -334,14 +374,17 @@ el('clear').onclick=()=>{
 async function receive(files) {
   if (el('inputs').disabled || !files.length) return;
   const errors=el('errors');
-  errors.textContent='';
-  if (files.length+cards().length>5) {
+  const replacing=sampleCards().length;
+  if (files.length+cards().length-replacing>5) {
     errors.textContent='Choose fewer files. The limit is five documents including those already added.';
     return;
   }
+  if (replacing && !confirmSwitch()) return;
+  errors.textContent='';
   el('inputs').disabled=true;
   el('review').inert=true;
-  invalidate();
+  el('report').inert=true;
+  if (!replacing) invalidate();
   let added=0;
   try {
     for (const file of files) {
@@ -357,6 +400,8 @@ async function receive(files) {
         })]);
         if (!text.trim() || text.length>200000) throw Error('Unreadable');
         const card=insert(file.name,text);
+        // Keep the example report intact if none of the chosen files read.
+        if (replacing && !added) discardExamples();
         if(/^image\/(?:png|jpeg|webp)$/i.test(file.type)) {
           const image=document.createElement('img');
           image.alt='Original '+file.name;
@@ -375,7 +420,9 @@ async function receive(files) {
     reader=null;
     el('inputs').disabled=false;
     el('review').inert=false;
-    say(added+' of '+files.length+' added. '+(added?'Review each document below.':''));
+    el('report').inert=false;
+    const status=replacing ? (added?'Samples cleared. ':'Samples kept. ') : '';
+    say(status+added+' of '+files.length+' added. '+(added?'Review each document below.':''));
   }
 }
 
@@ -497,7 +544,7 @@ el('demo').onclick=()=>{
   insert('Sample bid A','BID\n12 maintenance visits per year included.\n24 month parts warranty included.\nAfter-hours emergency service excluded.\nTotal $4800.00');
   insert('Sample bid B','BID\n12 maintenance visits per year included.\n12 month parts warranty included.\nTotal $4250.00');
   say('Sample RFP and two bids added.');
-  cards()[0].querySelector('.requirements textarea').focus();
+  guideSample('Practice with the sample RFP. Compare the warranty lengths and check whether both bids include emergency service. Matching words alone cannot confirm coverage.');
 };
 const usd=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
 const money=n=>usd.format(n/100);
