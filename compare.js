@@ -165,13 +165,34 @@ function isProgressSettlement(label) {
   return /^(?:(?:total|current|prior|previous|accumulated|held|withheld)\s+)?(?:retainage|retention|holdback|hold back)(?:\s+(?:held|withheld|deducted|to date|amount|on work completed))?$/i.test(name)
     || /^(?:(?:prior|previous|total|current|previously paid)\s+)?progress payments?(?:\s+(?:received|applied|paid|made|to date|due))?$/i.test(name);
 }
+function documentKind(text) {
+  // A reference can precede the actual title, even on the same OCR line.
+  // After a reference, require a heading rather than a mention in the body.
+  let sawReference=false;
+  for (const match of text.matchAll(/\b(request[ \t]+for[ \t]+proposals?|rfp|invoice|bid|quote|estimate|proposal|quotation)\b/gi)) {
+    const before=text.slice(Math.max(0,match.index-80),match.index);
+    const after=text.slice(match.index+match[0].length);
+    if (/^[ \t-]+ref(?:erence)?\b/i.test(after) ||
+        /\bref(?:erence)?\.?[ \t]*(?:[:#-][ \t]*|to[ \t]+)$/i.test(before)) {
+      sawReference=true;
+      continue;
+    }
+    if (sawReference) {
+      const lineStart=/(?:^|[\r\n])[ \t]*(?:(?:service|tax|final|commercial|sales|project)[ \t]+)?$/i.test(before);
+      const numbered=/^[ \t]*(?:#|(?:no\.?|number)\b[.: \t#-]*)[ \t]*[a-z0-9]/i.test(after);
+      const titleEnd=/^[ \t]*(?:$|[\r\n:–—-]|\(rfp\)|\d)/i.test(after);
+      if (!numbered && !(lineStart && titleEnd)) continue;
+    }
+    if (/^invoice$/i.test(match[0])) return 'Invoice';
+    return /^(?:rfp|request)/i.test(match[0]) ? 'RFP' : 'Bid';
+  }
+  return 'Other';
+}
 function parse(text) {
   const items=[], totals=new Set(), due=new Set();
   let settlement=false, progress=false, itemCents=0;
   let unclearSign=false;
-  const heading=text.match(/\b(request for proposals?|rfp|invoice|bid|quote|estimate|proposal|quotation)\b/i)?.[0].toLowerCase();
-  const kind = !heading ? 'Other' : heading==='invoice' ? 'Invoice'
-    : heading==='rfp' || heading.startsWith('request') ? 'RFP' : 'Bid';
+  const kind=documentKind(text);
   for (let line of text.split(/\r?\n/)) {
     if (line.length>400) continue;
     line=line.replaceAll('"','').trim();
