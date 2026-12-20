@@ -220,6 +220,9 @@ let lastSample = null;
 // A visit to registration doesn't establish a signup or a saved workspace check.
 function resultSignupUrl(isSample) {
   const url = new URL(betaSignupLink.href);
+  // A workspace check needs a property. Keep the destination fixed and
+  // leave invoice details in this tab, including after email verification.
+  url.searchParams.set('returnTo', '/properties');
   const audience = url.searchParams.get('utm_content');
   if (url.searchParams.get('utm_campaign') !== 'kore-beta' ||
       !['contractor-invoice-check', 'property-manager-invoice-check'].includes(audience)) {
@@ -390,8 +393,8 @@ invoiceForm.addEventListener('submit', event => {
     accountLink.href = resultSignupUrl(isSample);
     accountLink.target = '_blank';
     accountLink.rel = 'noopener noreferrer';
-    const nextStep = element('p', 'Want a workspace for saved checks and property records? ');
-    nextStep.append(accountLink, ' Export this check to keep your results. The beta starts with its own records.');
+    const nextStep = element('p', 'Export this check to keep a copy. Pilot results stay in this tab. ');
+    nextStep.append(accountLink, ' After sign-in, add or select a property to run your first saved check.');
     result.append(nextStep);
   }
   result.hidden = false;
