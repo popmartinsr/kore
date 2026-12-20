@@ -38,6 +38,15 @@
   for (const link of document.querySelectorAll('a[data-kore-campaign]')) {
     const target = new URL(link.href);
     for (const [name, value] of tags) target.searchParams.set(name, value);
+    if (link.id === 'comparison-signup') {
+      // Only the approved tags above cross into the workspace. No report data.
+      const workspaceTags = new URLSearchParams(tags);
+      if (workspaceTags.has('utm_content')) {
+        workspaceTags.set('utm_content', variant + '-comparison');
+      }
+      target.search = workspaceTags.toString();
+      target.searchParams.set('returnTo', '/properties?' + workspaceTags.toString());
+    }
     link.href = target.href;
   }
 })();
