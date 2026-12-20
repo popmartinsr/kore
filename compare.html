@@ -6,8 +6,8 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src blob:; connect-src https://cdn.jsdelivr.net blob:; img-src 'self' blob: data:; style-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Compare invoices, bids and RFPs | KORe</title>
 <link rel="stylesheet" href="style.css?v=abe343b0e642">
-<link rel="stylesheet" href="compare.css">
-<script src="campaign.js?v=6d98304888e0" defer></script>
+<link rel="stylesheet" href="compare.css?v=7d5adce44e94">
+<script src="campaign.js?v=16f7666f24d0" defer></script>
 <script src="compare.js" defer></script>
 </head><body>
 <a class="skip-link" href="#main">Skip to documents</a>
@@ -39,7 +39,13 @@
 <p role="alert" class="flag" id="warning"></p></section>
 <section hidden id="report" tabindex="-1" aria-labelledby="heading"><h2 id="heading">3. Comparison</h2>
 <div id="results"></div><p>Review differences with the vendor. Matching labels do not guarantee equivalent quantities, terms or scope.</p>
-<button id="print">Print or save as PDF</button></section>
+<button id="print">Print or save as PDF</button>
+<aside id="comparison-next" aria-labelledby="workspace-heading">
+<h3 id="workspace-heading">Check recurring service invoices</h3>
+<p>Set up a property in the free beta to compare invoices with agreed rates and documented visits.</p>
+<p class="muted">Your files and report stay in this tab. Save a PDF before closing it.</p>
+<a id="comparison-signup" data-kore-campaign href="https://service-invoice-check-e672297e.base44.app/register?returnTo=%2Fproperties" target="_blank" rel="noopener noreferrer">Join the free beta (opens in a new tab)</a>
+</aside></section>
 <template id="card"><article>
 <h3></h3><details><summary>Review or paste source text</summary><label>Correct or paste the original wording<textarea class="source" rows="7" maxlength="200000"></textarea></label><button class="secondary reread">Refresh fields from text</button></details>
 <div class="grid">
