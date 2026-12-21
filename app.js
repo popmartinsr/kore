@@ -222,15 +222,20 @@ function resultSignupUrl(isSample) {
   const url = new URL(betaSignupLink.href);
   // A workspace check needs a property. Keep the destination fixed and
   // leave invoice details in this tab, including after email verification.
-  url.searchParams.set('returnTo', '/properties');
-  const audience = url.searchParams.get('utm_content');
-  if (url.searchParams.get('utm_campaign') !== 'kore-beta' ||
-      !['contractor-invoice-check', 'property-manager-invoice-check'].includes(audience)) {
-    return url.href;
+  const tags = new URLSearchParams();
+  if (url.searchParams.get('utm_campaign') === 'kore-beta') {
+    for (const key of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content']) {
+      if (url.searchParams.has(key)) tags.set(key, url.searchParams.get(key));
+    }
+    const audience = tags.get('utm_content');
+    if (['contractor-invoice-check', 'property-manager-invoice-check'].includes(audience)) {
+      // Keep edits to a loaded example separate until the user starts fresh.
+      const path = isSample ? 'sample' : lastSample ? 'edited-sample' : 'manual';
+      tags.set('utm_content', audience + '-' + path);
+    }
   }
-  // Keep edits to a loaded example separate until the user starts fresh.
-  const path = isSample ? 'sample' : lastSample ? 'edited-sample' : 'manual';
-  url.searchParams.set('utm_content', audience + '-' + path);
+  url.search = tags.toString();
+  url.searchParams.set('returnTo', '/properties' + url.search);
   return url.href;
 }
 
